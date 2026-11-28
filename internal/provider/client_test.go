@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/pem"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -83,7 +84,7 @@ func TestClientRetry(t *testing.T) {
 		t.Fatalf("POST 502 must not retry: %v after %d", err, n.Load())
 	}
 	n.Store(0)
-	if _, err := c.do(ctx, "GET", "/bad", nil, 0); err == nil || n.Load() != maxAttempts {
+	if _, err := c.do(ctx, "GET", "/bad", nil, 0); err == nil || n.Load() != int32(c.maxAttempts) {
 		t.Fatalf("GET 502: %v after %d", err, n.Load())
 	}
 	cctx, cancel := context.WithCancel(ctx)
@@ -122,5 +123,19 @@ func TestTransportCA(t *testing.T) {
 	}
 	if _, err := transport("junk", "", false); err == nil {
 		t.Error("invalid PEM must be rejected")
+	}
+}
+
+// Cancelling while the client waits between retries stops it at once.
+func TestClientCancelDuringBackoff(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) }))
+	defer srv.Close()
+	c := newClient(srv.URL, "tok", "ua", nil)
+	c.backoff = time.Hour
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := c.do(ctx, "GET", "/x", nil, 0); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 5*time.Second {
+		t.Fatalf("err %v after %v, want the context error right away", err, time.Since(start))
 	}
 }

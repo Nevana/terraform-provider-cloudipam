@@ -26,5 +26,7 @@ provider "cloudipam" {
 - `ca_cert_file` (String) Path to a PEM file with the CA that signed the server certificate. Or CLOUD_IPAM_CA_CERT. Added to the system roots.
 - `ca_cert_pem` (String) PEM text of the CA that signed the server certificate. Added to the system roots.
 - `insecure` (Boolean) Skip TLS certificate verification. Or CLOUD_IPAM_INSECURE=true. WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead.
+- `max_retries` (Number) How often a failed request is retried (network errors, 429, 502, 503, 504; a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After.
+- `request_timeout` (Number) Timeout of one HTTP request in seconds, 1 to 600. Default 30.
 - `token` (String, Sensitive) API token (ipam_t_…). Or CLOUD_IPAM_TOKEN.
 - `url` (String) Base URL of cloud-ipam (http:// or https://). Or CLOUD_IPAM_URL.

@@ -18,12 +18,13 @@ type client struct {
 	url, token, userAgent string
 	http                  *http.Client
 	backoff               time.Duration // first retry delay, doubled per attempt
+	maxAttempts           int           // 1 + the number of retries
 }
 
-const maxAttempts = 4
+const defaultMaxRetries = 3
 
 func newClient(url, token, userAgent string, tr http.RoundTripper) *client {
-	return &client{url: strings.TrimRight(url, "/"), token: token, userAgent: userAgent, backoff: 500 * time.Millisecond,
+	return &client{url: strings.TrimRight(url, "/"), token: token, userAgent: userAgent, backoff: 500 * time.Millisecond, maxAttempts: 1 + defaultMaxRetries,
 		http: &http.Client{Timeout: 30 * time.Second, Transport: tr}}
 }
 
@@ -68,7 +69,7 @@ func (c *client) do(ctx context.Context, method, path string, body any, ifMatch 
 			data, err = io.ReadAll(resp.Body)
 			_ = resp.Body.Close()
 		}
-		retry := attempt < maxAttempts && ctx.Err() == nil &&
+		retry := attempt < c.maxAttempts && ctx.Err() == nil &&
 			(err != nil && idempotent || status == 429 || status == 503 || idempotent && (status == 502 || status == 504))
 		if !retry {
 			if err != nil {

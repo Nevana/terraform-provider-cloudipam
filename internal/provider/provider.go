@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -37,7 +38,10 @@ func (p *ipamProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 		"token": schema.StringAttribute{Optional: true, Sensitive: true, Description: "API token (ipam_t_…). Or CLOUD_IPAM_TOKEN."},
 		"ca_cert_file": schema.StringAttribute{Optional: true, Description: "Path to a PEM file with the CA that signed the server certificate. " +
 			"Or CLOUD_IPAM_CA_CERT. Added to the system roots."},
-		"ca_cert_pem": schema.StringAttribute{Optional: true, Description: "PEM text of the CA that signed the server certificate. Added to the system roots."},
+		"ca_cert_pem":     schema.StringAttribute{Optional: true, Description: "PEM text of the CA that signed the server certificate. Added to the system roots."},
+		"request_timeout": schema.Int64Attribute{Optional: true, Description: "Timeout of one HTTP request in seconds, 1 to 600. Default 30."},
+		"max_retries": schema.Int64Attribute{Optional: true, Description: "How often a failed request is retried (network errors, 429, 502, 503, 504; " +
+			"a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After."},
 		"insecure": schema.BoolAttribute{Optional: true, Description: "Skip TLS certificate verification. Or CLOUD_IPAM_INSECURE=true. " +
 			"WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead."},
 	}}
@@ -45,10 +49,12 @@ func (p *ipamProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 
 func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
 	var cfg struct {
-		URL, Token, CAFile, CAPEM types.String
-		Insecure                  types.Bool
+		URL, Token, CAFile, CAPEM  types.String
+		Insecure                   types.Bool
+		RequestTimeout, MaxRetries types.Int64
 	}
-	for name, dst := range map[string]any{"url": &cfg.URL, "token": &cfg.Token, "ca_cert_file": &cfg.CAFile, "ca_cert_pem": &cfg.CAPEM, "insecure": &cfg.Insecure} {
+	for name, dst := range map[string]any{"url": &cfg.URL, "token": &cfg.Token, "ca_cert_file": &cfg.CAFile, "ca_cert_pem": &cfg.CAPEM, "insecure": &cfg.Insecure,
+		"request_timeout": &cfg.RequestTimeout, "max_retries": &cfg.MaxRetries} {
 		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(name), dst)...)
 	}
 	if resp.Diagnostics.HasError() {
@@ -63,6 +69,17 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 	}
 	if cfg.Insecure.IsUnknown() {
 		resp.Diagnostics.AddAttributeError(path.Root("insecure"), "Unknown value", "insecure must be known at plan time.")
+	}
+	for name, c := range map[string]struct {
+		v        types.Int64
+		min, max int64
+	}{"request_timeout": {cfg.RequestTimeout, 1, 600}, "max_retries": {cfg.MaxRetries, 0, 10}} {
+		switch {
+		case c.v.IsUnknown():
+			resp.Diagnostics.AddAttributeError(path.Root(name), "Unknown value", name+" must be known at plan time.")
+		case !c.v.IsNull() && (c.v.ValueInt64() < c.min || c.v.ValueInt64() > c.max):
+			resp.Diagnostics.AddAttributeError(path.Root(name), "Invalid value", fmt.Sprintf("%s must be between %d and %d.", name, c.min, c.max))
+		}
 	}
 	if resp.Diagnostics.HasError() {
 		return
@@ -92,6 +109,12 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 		return
 	}
 	c := newClient(u, t, fmt.Sprintf("terraform-provider-cloud-ipam/%s (Terraform %s)", p.version, req.TerraformVersion), tr)
+	if !cfg.RequestTimeout.IsNull() {
+		c.http.Timeout = time.Duration(cfg.RequestTimeout.ValueInt64()) * time.Second
+	}
+	if !cfg.MaxRetries.IsNull() {
+		c.maxAttempts = 1 + int(cfg.MaxRetries.ValueInt64())
+	}
 	resp.ResourceData, resp.DataSourceData = c, c
 }
 
