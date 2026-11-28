@@ -1,0 +1,9 @@
+version: "2"
+
+# govet, staticcheck and errcheck are in the default set.
+linters:
+  enable:
+    - misspell
+formatters:
+  enable:
+    - gofmt
