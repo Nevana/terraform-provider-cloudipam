@@ -1,14 +1,18 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/terraform-plugin-log/tflogtest"
 )
 
 func TestClientErrors(t *testing.T) {
@@ -137,5 +141,31 @@ func TestClientCancelDuringBackoff(t *testing.T) {
 	start := time.Now()
 	if _, err := c.do(ctx, "GET", "/x", nil, 0); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 5*time.Second {
 		t.Fatalf("err %v after %v, want the context error right away", err, time.Since(start))
+	}
+}
+
+// One debug line per request, and the token appears in no line.
+func TestClientLogsWithoutToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/fail" {
+			w.WriteHeader(404)
+			_, _ = w.Write([]byte(`{"detail":"echo secret-token"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	var buf bytes.Buffer
+	ctx := tflogtest.RootLogger(context.Background(), &buf)
+	c := newClient(srv.URL, "secret-token", "ua", nil)
+	_, _ = c.do(ctx, "GET", "/ok", nil, 0)
+	_, _ = c.do(ctx, "PATCH", "/ok", map[string]any{"a": "secret-token"}, 3)
+	_, _ = c.do(ctx, "GET", "/fail", nil, 0)
+	if strings.Contains(buf.String(), "secret-token") {
+		t.Fatalf("token in log:\n%s", buf.String())
+	}
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[0], `"method":"GET"`) || !strings.Contains(lines[2], `"status":404`) {
+		t.Fatalf("want 3 request lines, got %d:\n%s", len(lines), buf.String())
 	}
 }

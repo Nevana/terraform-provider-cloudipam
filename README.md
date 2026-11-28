@@ -63,3 +63,8 @@ The registry pages in `docs/` are generated: run `go generate ./...` after chang
 Getting started and token creation, IAM permissions per resource, allocating with `prefix_length`, importing an existing
 hierarchy, conflicts and deletion protection, and upgrading are in `templates/guides/` and published as registry guides
 (generated into `docs/guides/`).
+
+## Debugging
+
+`TF_LOG_PROVIDER=debug` logs one line per HTTP request (method, path, status, duration, attempt). The token is never
+logged and is masked if it would be.

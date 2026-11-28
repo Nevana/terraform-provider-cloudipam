@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 type client struct {
@@ -47,6 +49,8 @@ func (c *client) do(ctx context.Context, method, path string, body any, ifMatch 
 	// A POST may have been processed when the connection drops or the gateway fails, so only GET, PATCH and DELETE
 	// (the last two carry If-Match) are repeated then. 429 and 503 mean "not processed" and are retried for all.
 	idempotent := method != http.MethodPost
+	// The token is never logged; masking is a second line of defence for anything that ends up in a message or field.
+	ctx = tflog.MaskAllFieldValuesStrings(tflog.MaskMessageStrings(ctx, c.token), c.token)
 	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, method, c.url+path, bytes.NewReader(payload))
 		if err != nil {
@@ -61,6 +65,7 @@ func (c *client) do(ctx context.Context, method, path string, body any, ifMatch 
 		if ifMatch > 0 {
 			req.Header.Set("If-Match", fmt.Sprintf("%q", fmt.Sprint(ifMatch)))
 		}
+		start := time.Now()
 		resp, err := c.http.Do(req)
 		var data []byte
 		status := 0
@@ -69,6 +74,8 @@ func (c *client) do(ctx context.Context, method, path string, body any, ifMatch 
 			data, err = io.ReadAll(resp.Body)
 			_ = resp.Body.Close()
 		}
+		tflog.Debug(ctx, "cloud-ipam request", map[string]any{"method": method, "path": path, "status": status,
+			"duration_ms": time.Since(start).Milliseconds(), "attempt": attempt, "failed": err != nil})
 		retry := attempt < c.maxAttempts && ctx.Err() == nil &&
 			(err != nil && idempotent || status == 429 || status == 503 || idempotent && (status == 502 || status == 504))
 		if !retry {
