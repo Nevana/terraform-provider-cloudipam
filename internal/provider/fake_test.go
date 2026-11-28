@@ -59,6 +59,12 @@ func newFake(t *testing.T) *fakeIPAM {
 			}
 		}
 		switch p := r.URL.Path; {
+		case p == "/healthz":
+			reply(200, map[string]any{"status": "ok", "version": "dev"})
+			return
+		case p == "/v1/auth/me":
+			reply(200, map[string]any{"email": "test@example.com"})
+			return
 		case strings.HasSuffix(p, "/next-available"):
 			pl, _ := strconv.Atoi(r.URL.Query().Get("prefix_length"))
 			n, _ := strconv.Atoi(r.URL.Query().Get("count"))

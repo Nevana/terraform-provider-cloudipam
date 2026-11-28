@@ -39,7 +39,7 @@ optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`
   are not stored by the server and stay empty after an import; a configured `prefix_length` that matches the imported
   `cidr` plans an in-place update, not a replacement.
 
-Provider settings: `url`, `token`, `request_timeout` (seconds, default 30), `max_retries` (default 3; failed requests are retried with backoff and `Retry-After`), and for a server behind a private CA `ca_cert_file` / `ca_cert_pem`
+Provider settings: `url`, `token`, `skip_validation` (by default the provider checks the url, the token and the server version when it is configured), `request_timeout` (seconds, default 30), `max_retries` (default 3; failed requests are retried with backoff and `Retry-After`), and for a server behind a private CA `ca_cert_file` / `ca_cert_pem`
 (or `CLOUD_IPAM_CA_CERT`). `insecure = true` (or `CLOUD_IPAM_INSECURE=true`) turns certificate verification off,
 which exposes the token to anyone on the path; it cannot be combined with a CA.
 Requests send `User-Agent: terraform-provider-cloud-ipam/<version>` and retry network errors, `429`, `502`, `503`

@@ -19,3 +19,6 @@ the next run (schema version 1); no `terraform state` commands are needed.
   labels set outside Terraform will plan to clear them unless you add them to the configuration.
 - `cidr` together with `prefix_length` is reported by `terraform validate` instead of during apply.
 - A configured `prefix_length` on an imported object that matches its `cidr` no longer causes a replacement.
+- The provider now contacts the server when it is configured (`/healthz` and `/v1/auth/me`) and fails with a clear
+  message for a wrong `url`, a rejected token or a server older than 0.1.0. For plans without network access set
+  `skip_validation = true` in the provider block.
