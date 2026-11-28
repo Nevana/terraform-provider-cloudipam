@@ -85,6 +85,14 @@ func newFake(t *testing.T) *fakeIPAM {
 				continue
 			}
 			switch {
+			case rt.create && r.Method == "GET": // list the children of one parent
+				var items []any
+				for _, o := range f.objs {
+					if o["_type"] == rt.spec.typeName && (rt.spec.parent == "" || o[rt.spec.parent] == m[1]) {
+						items = append(items, o)
+					}
+				}
+				reply(200, map[string]any{"items": items})
 			case rt.create && r.Method == "POST":
 				parent := ""
 				if len(m) > 1 {
@@ -108,7 +116,7 @@ func newFake(t *testing.T) *fakeIPAM {
 
 func (f *fakeIPAM) create(s spec, parent string, body map[string]any) map[string]any {
 	f.next++
-	o := map[string]any{"id": fmt.Sprintf("id-%d", f.next), "revision": 1, "description": "", "labels": map[string]any{}}
+	o := map[string]any{"_type": s.typeName, "id": fmt.Sprintf("id-%d", f.next), "revision": 1, "description": "", "labels": map[string]any{}}
 	if s.parent != "" {
 		o[s.parent] = parent
 	}

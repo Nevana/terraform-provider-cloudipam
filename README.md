@@ -22,7 +22,9 @@ provider "cloudipam" {
 | `cloudipam_stage_type` | `/v1/stage-types` (imported by slug) |
 | `cloudipam_subnet_type` | `/v1/subnet-types` (imported by slug) |
 
-Data sources: `cloudipam_next_available` (`block_id` or `stage_id`, `prefix_length`,
+Data sources: `cloudipam_org`, `cloudipam_block`, `cloudipam_stage`, `cloudipam_subnetwork`, `cloudipam_hyperscaler`,
+`cloudipam_stage_type` and `cloudipam_subnet_type` read an existing object by `id` (or by `name` and its parent id; by `slug` for
+catalog entries) and fail when none or several match. `cloudipam_next_available` (`block_id` or `stage_id`, `prefix_length`,
 optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`; `matches` holds the deepest node of each match).
 
 - Stages and subnetworks take `cidr` or `prefix_length` (not both). With `prefix_length` the server picks a

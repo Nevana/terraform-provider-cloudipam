@@ -286,3 +286,64 @@ resource "cloudipam_subnet_type" "t" {
 		})
 	}
 }
+
+// Every object data source finds its resource by id and by name, and the lookups fail clearly.
+func TestUnitObjectData(t *testing.T) {
+	newFake(t)
+	cfg := unitConfig(4, "", "") + `
+resource "cloudipam_hyperscaler" "h" {
+  slug         = "onprem"
+  display_name = "On premises"
+}
+data "cloudipam_org" "by_name" { name = cloudipam_org.o.name }
+data "cloudipam_block" "by_name" {
+  org_id = cloudipam_org.o.id
+  name   = cloudipam_block.b.name
+}
+data "cloudipam_stage" "by_name" {
+  block_id = cloudipam_block.b.id
+  name     = cloudipam_stage.s.name
+}
+data "cloudipam_subnetwork" "by_id" { id = cloudipam_subnetwork.n.id }
+data "cloudipam_hyperscaler" "by_slug" { slug = cloudipam_hyperscaler.h.slug }`
+	pair := func(data, res string, attrs ...string) []resource.TestCheckFunc {
+		out := []resource.TestCheckFunc{resource.TestCheckResourceAttrPair("data.cloudipam_"+data, "id", "cloudipam_"+res, "id")}
+		for _, a := range attrs {
+			out = append(out, resource.TestCheckResourceAttrPair("data.cloudipam_"+data, a, "cloudipam_"+res, a))
+		}
+		return out
+	}
+	var checks []resource.TestCheckFunc
+	for _, c := range [][]resource.TestCheckFunc{
+		pair("org.by_name", "org.o", "hyperscaler", "revision"),
+		pair("block.by_name", "block.b", "cidr", "org_id"),
+		pair("stage.by_name", "stage.s", "cidr", "stage_type", "block_id"),
+		pair("subnetwork.by_id", "subnetwork.n", "cidr", "name", "stage_id", "subnet_type"),
+		pair("hyperscaler.by_slug", "hyperscaler.h", "display_name"),
+	} {
+		checks = append(checks, c...)
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg, Check: resource.ComposeTestCheckFunc(checks...)},
+			{Config: `data "cloudipam_org" "x" { name = "nope" }`, ExpectError: regexp.MustCompile(`no org named "nope"`)},
+			{Config: `data "cloudipam_org" "x" { id = "missing" }`, ExpectError: regexp.MustCompile(`No org with id`)},
+			{Config: `data "cloudipam_org" "x" {}`, ExpectError: regexp.MustCompile(`Set id or name`)},
+			{Config: `data "cloudipam_block" "x" { name = "main" }`, ExpectError: regexp.MustCompile(`parent id is required`)},
+			{Config: `
+resource "cloudipam_org" "a" {
+  name        = "twin"
+  hyperscaler = "aws"
+}
+resource "cloudipam_org" "b" {
+  name        = "twin"
+  hyperscaler = "aws"
+}
+data "cloudipam_org" "x" {
+  name       = "twin"
+  depends_on = [cloudipam_org.a, cloudipam_org.b]
+}`, ExpectError: regexp.MustCompile(`2 org objects are named "twin"`)},
+		},
+	})
+}

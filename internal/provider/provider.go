@@ -158,8 +158,14 @@ func (p *ipamProvider) Resources(context.Context) []func() resource.Resource {
 }
 
 func (p *ipamProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{
+	out := []func() datasource.DataSource{
 		func() datasource.DataSource { return &nextAvailable{} },
 		func() datasource.DataSource { return &lookup{} },
 	}
+	for _, s := range specs {
+		if s.typeName != "secondary_range" { // not asked for; add it here when someone needs it
+			out = append(out, func() datasource.DataSource { return &objectData{spec: s} })
+		}
+	}
+	return out
 }
