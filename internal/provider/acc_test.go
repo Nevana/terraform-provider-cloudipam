@@ -1,0 +1,65 @@
+package provider
+
+import (
+	"os"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+)
+
+var factories = map[string]func() (tfprotov6.ProviderServer, error){
+	"cloudipam": providerserver.NewProtocol6WithError(New("test")()),
+}
+
+// Runs against a live cloud-ipam: TF_ACC=1 CLOUD_IPAM_URL=… CLOUD_IPAM_TOKEN=… go test ./...
+func TestAccHierarchy(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+	}
+	cfg := func(desc string) string {
+		return `
+resource "cloudipam_org" "o" {
+  name        = "tfacc"
+  hyperscaler = "aws"
+}
+resource "cloudipam_block" "b" {
+  org_id              = cloudipam_org.o.id
+  name                = "main"
+  cidr                = "10.0.0.0/8"
+  deletion_protection = false
+}
+resource "cloudipam_stage" "s" {
+  block_id      = cloudipam_block.b.id
+  stage_type    = "prod"
+  prefix_length = 16
+}
+resource "cloudipam_subnetwork" "n" {
+  stage_id      = cloudipam_stage.s.id
+  name          = "app"
+  subnet_type   = "internal"
+  prefix_length = 24
+  description   = "` + desc + `"
+}
+resource "cloudipam_secondary_range" "r" {
+  subnetwork_id = cloudipam_subnetwork.n.id
+  name          = "pods"
+  kind          = "pods"
+  cidr          = "100.64.0.0/20"
+}`
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg("one"), Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr("cloudipam_stage.s", "cidr", "10.0.0.0/16"),
+				resource.TestCheckResourceAttr("cloudipam_subnetwork.n", "cidr", "10.0.0.0/24"),
+			)},
+			{Config: cfg("two"), Check: resource.TestCheckResourceAttr("cloudipam_subnetwork.n", "description", "two")},
+			{ResourceName: "cloudipam_subnetwork.n", ImportState: true, ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{"prefix_length"}},
+			{ResourceName: "cloudipam_secondary_range.r", ImportState: true, ImportStateVerify: true},
+		},
+	})
+}

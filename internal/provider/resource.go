@@ -1,0 +1,263 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
+
+type kind int
+
+const (
+	kString kind = iota
+	kBool
+	kLabels
+)
+
+// field is one attribute that maps 1:1 to a JSON property.
+type field struct {
+	name     string
+	kind     kind
+	required bool
+	replace  bool // a change forces a new resource
+	input    bool // only sent on create, never returned (prefix_length)
+}
+
+// spec describes one resource; all five share genericResource.
+type spec struct {
+	typeName   string
+	parent     string // attribute holding the parent id; "" for orgs
+	parentKey  string // JSON key of the parent id in the response
+	createPath string // %s is the parent id
+	itemPath   string // %s is the id
+	recursive  bool   // offers recursive_delete
+	fields     []field
+}
+
+var common = []field{
+	{name: "description", kind: kString},
+	{name: "labels", kind: kLabels},
+}
+
+var specs = []spec{
+	{typeName: "org", itemPath: "/v1/orgs/%s", createPath: "/v1/orgs", recursive: true, fields: append([]field{
+		{name: "name", kind: kString, required: true}, {name: "display_name", kind: kString},
+		{name: "hyperscaler", kind: kString, required: true}, {name: "deletion_protection", kind: kBool},
+	}, common...)},
+	{typeName: "block", parent: "org_id", parentKey: "org_id", createPath: "/v1/orgs/%s/blocks", itemPath: "/v1/blocks/%s",
+		recursive: true, fields: append([]field{
+			{name: "name", kind: kString, required: true}, {name: "cidr", kind: kString, required: true, replace: true},
+			{name: "deletion_protection", kind: kBool},
+		}, common...)},
+	{typeName: "stage", parent: "block_id", parentKey: "block_id", createPath: "/v1/blocks/%s/stages", itemPath: "/v1/stages/%s",
+		recursive: true, fields: append([]field{
+			{name: "name", kind: kString}, {name: "stage_type", kind: kString, required: true},
+			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kString, replace: true, input: true},
+			{name: "deletion_protection", kind: kBool},
+		}, common...)},
+	{typeName: "subnetwork", parent: "stage_id", parentKey: "stage_id", createPath: "/v1/stages/%s/subnetworks", itemPath: "/v1/subnetworks/%s",
+		fields: append([]field{
+			{name: "name", kind: kString, required: true}, {name: "subnet_type", kind: kString, required: true},
+			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kString, replace: true, input: true},
+			{name: "region", kind: kString}, {name: "cloud_ref", kind: kString},
+		}, common...)},
+	{typeName: "secondary_range", parent: "subnetwork_id", parentKey: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
+		itemPath: "/v1/secondary-ranges/%s", fields: append([]field{
+			{name: "name", kind: kString, required: true}, {name: "kind", kind: kString, required: true},
+			{name: "cidr", kind: kString, required: true, replace: true},
+		}, common...)},
+}
+
+type genericResource struct {
+	spec spec
+	c    *client
+}
+
+func (r *genericResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_" + r.spec.typeName
+}
+
+func (r *genericResource) Configure(_ context.Context, req resource.ConfigureRequest, _ *resource.ConfigureResponse) {
+	if c, ok := req.ProviderData.(*client); ok {
+		r.c = c
+	}
+}
+
+func (r *genericResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	attrs := map[string]schema.Attribute{
+		"id": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+		"revision": schema.Int64Attribute{
+			Computed: true, Description: "Sent as If-Match on update and delete.",
+		},
+	}
+	if r.spec.parent != "" {
+		attrs[r.spec.parent] = schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
+	}
+	if r.spec.recursive {
+		attrs["recursive_delete"] = schema.BoolAttribute{Optional: true, Description: "Delete children with the node. Off by default."}
+	}
+	for _, f := range r.spec.fields {
+		switch f.kind {
+		case kString:
+			a := schema.StringAttribute{Required: f.required, Optional: !f.required, Computed: !f.required && !f.input}
+			if f.replace {
+				a.PlanModifiers = append(a.PlanModifiers, stringplanmodifier.RequiresReplace())
+			}
+			if a.Computed {
+				a.PlanModifiers = append(a.PlanModifiers, stringplanmodifier.UseStateForUnknown())
+			}
+			attrs[f.name] = a
+		case kBool:
+			attrs[f.name] = schema.BoolAttribute{Optional: true, Computed: true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
+		case kLabels:
+			attrs[f.name] = schema.MapAttribute{ElementType: types.StringType, Optional: true, Computed: true,
+				PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}}
+		}
+	}
+	resp.Schema = schema.Schema{Attributes: attrs, Description: "A cloud-ipam " + r.spec.typeName + "."}
+}
+
+// body builds the JSON for create (all known values) or update (changed values only, against state).
+func (r *genericResource) body(ctx context.Context, plan, state tfGetter) (map[string]any, error) {
+	out := map[string]any{}
+	for _, f := range r.spec.fields {
+		var pv attr.Value
+		var err error
+		if pv, err = plan.get(ctx, f); err != nil {
+			return nil, err
+		}
+		if pv.IsNull() || pv.IsUnknown() {
+			continue
+		}
+		if state != nil {
+			if f.input {
+				continue
+			}
+			sv, err := state.get(ctx, f)
+			if err != nil {
+				return nil, err
+			}
+			if sv.Equal(pv) {
+				continue
+			}
+		}
+		switch v := pv.(type) {
+		case types.String:
+			if f.name == "prefix_length" {
+				var n int
+				if _, err := fmt.Sscan(v.ValueString(), &n); err != nil {
+					return nil, fmt.Errorf("prefix_length must be a number: %w", err)
+				}
+				out[f.name] = n
+			} else {
+				out[f.name] = v.ValueString()
+			}
+		case types.Bool:
+			out[f.name] = v.ValueBool()
+		case types.Map:
+			m := map[string]string{}
+			for k, e := range v.Elements() {
+				m[k] = e.(types.String).ValueString()
+			}
+			out[f.name] = m
+		}
+	}
+	return out, nil
+}
+
+func (r *genericResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	plan := planGetter{get_: req.Plan.GetAttribute}
+	body, err := r.body(ctx, plan, nil)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid configuration", err.Error())
+		return
+	}
+	if _, hasCIDR := body["cidr"]; hasCIDR {
+		if _, hasLen := body["prefix_length"]; hasLen {
+			resp.Diagnostics.AddError("Invalid configuration", "cidr and prefix_length are mutually exclusive.")
+			return
+		}
+	}
+	p := r.spec.createPath
+	if r.spec.parent != "" {
+		var pid types.String
+		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(r.spec.parent), &pid)...)
+		p = fmt.Sprintf(p, pid.ValueString())
+	}
+	obj, err := r.c.do(ctx, "POST", p, body, 0)
+	if err != nil {
+		resp.Diagnostics.AddError("Create failed", err.Error())
+		return
+	}
+	r.save(ctx, obj, req.Plan.GetAttribute, &resp.State, &resp.Diagnostics)
+}
+
+func (r *genericResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	obj, err := r.c.do(ctx, "GET", fmt.Sprintf(r.spec.itemPath, id.ValueString()), nil, 0)
+	if err == errNotFound {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Read failed", err.Error())
+		return
+	}
+	r.save(ctx, obj, req.State.GetAttribute, &resp.State, &resp.Diagnostics)
+}
+
+func (r *genericResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var id types.String
+	var rev types.Int64
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("revision"), &rev)...)
+	body, err := r.body(ctx, planGetter{get_: req.Plan.GetAttribute}, planGetter{get_: req.State.GetAttribute})
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid configuration", err.Error())
+		return
+	}
+	var obj map[string]any
+	if len(body) == 0 { // only recursive_delete changed
+		obj, err = r.c.do(ctx, "GET", fmt.Sprintf(r.spec.itemPath, id.ValueString()), nil, 0)
+	} else {
+		obj, err = r.c.do(ctx, "PATCH", fmt.Sprintf(r.spec.itemPath, id.ValueString()), body, rev.ValueInt64())
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Update failed", err.Error())
+		return
+	}
+	r.save(ctx, obj, req.Plan.GetAttribute, &resp.State, &resp.Diagnostics)
+}
+
+func (r *genericResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var id types.String
+	var rev types.Int64
+	var rec types.Bool
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("revision"), &rev)...)
+	p := fmt.Sprintf(r.spec.itemPath, id.ValueString())
+	if r.spec.recursive {
+		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("recursive_delete"), &rec)...)
+		if rec.ValueBool() {
+			p += "?recursive=true"
+		}
+	}
+	if _, err := r.c.do(ctx, "DELETE", p, nil, rev.ValueInt64()); err != nil && err != errNotFound {
+		resp.Diagnostics.AddError("Delete failed", err.Error())
+	}
+}
+
+func (r *genericResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+}
