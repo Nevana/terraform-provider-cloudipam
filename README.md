@@ -69,3 +69,8 @@ hierarchy, conflicts and deletion protection, and upgrading are in `templates/gu
 
 `TF_LOG_PROVIDER=debug` logs one line per HTTP request (method, path, status, duration, attempt). The token is never
 logged and is masked if it would be.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) (`make check`, `make testacc`, `make docs`), the
+[Code of Conduct](CODE_OF_CONDUCT.md), the [security policy](SECURITY.md) and the [changelog](CHANGELOG.md).
