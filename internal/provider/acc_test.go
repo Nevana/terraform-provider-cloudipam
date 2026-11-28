@@ -2,6 +2,7 @@ package provider
 
 import (
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -104,6 +105,42 @@ resource "cloudipam_subnetwork" "n" {
 			{Config: cfg(`cidr = "10.0.0.0/24"`), ConfigPlanChecks: action(plancheck.ResourceActionUpdate)},
 			{Config: cfg("prefix_length = 24"), ConfigPlanChecks: action(plancheck.ResourceActionUpdate)},
 			{Config: cfg("prefix_length = 25"), ConfigPlanChecks: action(plancheck.ResourceActionDestroyBeforeCreate)},
+		},
+	})
+}
+
+// A block's cidr changes in place: its children stay, and a shrink that would orphan one is refused by the server.
+func TestAccBlockCIDRInPlace(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+	}
+	cfg := func(cidr string) string {
+		return `
+resource "cloudipam_org" "o" {
+  name        = "tfacc-grow"
+  hyperscaler = "aws"
+}
+resource "cloudipam_block" "b" {
+  org_id              = cloudipam_org.o.id
+  name                = "main"
+  cidr                = "` + cidr + `"
+  deletion_protection = false
+}
+resource "cloudipam_stage" "s" {
+  block_id   = cloudipam_block.b.id
+  stage_type = "prod"
+  cidr       = "10.0.0.0/16"
+}`
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg("10.0.0.0/8")},
+			{Config: cfg("10.0.0.0/7"), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction("cloudipam_block.b", plancheck.ResourceActionUpdate),
+				plancheck.ExpectResourceAction("cloudipam_stage.s", plancheck.ResourceActionNoop),
+			}}, Check: resource.TestCheckResourceAttr("cloudipam_block.b", "cidr", "10.0.0.0/7")},
+			{Config: cfg("10.0.0.0/24"), ExpectError: regexp.MustCompile(`(?s)CIDR_WOULD_ORPHAN_CHILDREN`)},
 		},
 	})
 }

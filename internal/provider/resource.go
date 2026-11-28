@@ -58,25 +58,25 @@ var specs = []spec{
 	}, common...)},
 	{typeName: "block", parent: "org_id", createPath: "/v1/orgs/%s/blocks", itemPath: "/v1/blocks/%s",
 		recursive: true, fields: append([]field{
-			{name: "name", kind: kString, required: true}, {name: "cidr", kind: kString, required: true, replace: true},
+			{name: "name", kind: kString, required: true}, {name: "cidr", kind: kString, required: true},
 			{name: "deletion_protection", kind: kBool},
 		}, common...)},
 	{typeName: "stage", parent: "block_id", createPath: "/v1/blocks/%s/stages", itemPath: "/v1/stages/%s",
 		recursive: true, fields: append([]field{
 			{name: "name", kind: kString}, {name: "stage_type", kind: kString, required: true},
-			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kInt, replace: true, input: true},
+			{name: "cidr", kind: kString}, {name: "prefix_length", kind: kInt, replace: true, input: true},
 			{name: "deletion_protection", kind: kBool},
 		}, common...)},
 	{typeName: "subnetwork", parent: "stage_id", createPath: "/v1/stages/%s/subnetworks", itemPath: "/v1/subnetworks/%s",
 		fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "subnet_type", kind: kString, required: true},
-			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kInt, replace: true, input: true},
+			{name: "cidr", kind: kString}, {name: "prefix_length", kind: kInt, replace: true, input: true},
 			{name: "region", kind: kString}, {name: "cloud_ref", kind: kString},
 		}, common...)},
 	{typeName: "secondary_range", parent: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
 		itemPath: "/v1/secondary-ranges/%s", fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "kind", kind: kString, required: true},
-			{name: "cidr", kind: kString, required: true, replace: true},
+			{name: "cidr", kind: kString, required: true},
 		}, common...)},
 }
 
