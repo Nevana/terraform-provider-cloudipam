@@ -1,0 +1,71 @@
+name: Feature request
+description: A new resource, data source, attribute or other improvement
+title: "feat(<scope>): <what it adds, imperative, lowercase>"
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Title: `feat(<scope>): <description>` like a Conventional Commit, for
+        example `feat(resource): add a label attribute to blocks`. Scopes:
+        `provider`, `resource`, `data-source`, `client`, `docs`, `ci`, `release`. Write each section so that someone new to the project can
+        implement it without asking you.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can you not do today, who is affected, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: The behaviour you want. Include an example configuration and the cloud-ipam API it relies on.
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: What this issue deliberately does not cover.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable results. Each one should become a test or a manual check.
+      value: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Implementation notes
+      description: Code to touch, risks, links to issues this depends on, minimum cloud-ipam version.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: dor
+    attributes:
+      label: Definition of Ready
+      description: Tick these before work starts.
+      value: |
+        - [ ] Problem and proposed solution are clear and agreed
+        - [ ] Acceptance criteria are complete and testable
+        - [ ] Out of scope is written down
+        - [ ] The needed cloud-ipam API exists, or the issue that adds it is named
+        - [ ] Not on hold
+  - type: textarea
+    id: dod
+    attributes:
+      label: Definition of Done
+      description: Remove the lines that do not apply, then tick the rest before closing.
+      value: |
+        - [ ] All acceptance criteria are met
+        - [ ] Tests next to the code; `go vet ./...` and `go test ./...` pass
+        - [ ] Schema changes are backwards compatible, or marked as breaking
+        - [ ] Docs and `examples/` updated
+        - [ ] Conventional Commits
