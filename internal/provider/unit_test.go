@@ -1,0 +1,240 @@
+package provider
+
+import (
+	"context"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
+)
+
+// These tests run the provider through Terraform against fakeIPAM, so they need no server.
+
+// unitConfig is the hierarchy org → block → stage → subnetwork → secondary range with the first `levels` levels
+// and a description on the one named by key.
+func unitConfig(levels int, key, desc string) string {
+	d := func(k string) string {
+		if k == key {
+			return `description = "` + desc + `"`
+		}
+		return ""
+	}
+	out := `
+resource "cloudipam_org" "o" {
+  name        = "acme"
+  hyperscaler = "aws"
+  ` + d("o") + `
+}`
+	if levels > 1 {
+		out += `
+resource "cloudipam_block" "b" {
+  org_id = cloudipam_org.o.id
+  name   = "main"
+  cidr   = "10.0.0.0/8"
+  ` + d("b") + `
+}`
+	}
+	if levels > 2 {
+		out += `
+resource "cloudipam_stage" "s" {
+  block_id      = cloudipam_block.b.id
+  stage_type    = "prod"
+  prefix_length = 16
+  ` + d("s") + `
+}`
+	}
+	if levels > 3 {
+		out += `
+resource "cloudipam_subnetwork" "n" {
+  stage_id      = cloudipam_stage.s.id
+  name          = "app"
+  subnet_type   = "internal"
+  prefix_length = 24
+  ` + d("n") + `
+}`
+	}
+	if levels > 4 {
+		out += `
+resource "cloudipam_secondary_range" "r" {
+  subnetwork_id = cloudipam_subnetwork.n.id
+  name          = "pods"
+  kind          = "pods"
+  cidr          = "100.64.0.0/20"
+  ` + d("r") + `
+}`
+	}
+	return out
+}
+
+var unitLevels = []struct{ key, addr, path string }{
+	{"o", "cloudipam_org.o", "/v1/orgs/"}, {"b", "cloudipam_block.b", "/v1/blocks/"}, {"s", "cloudipam_stage.s", "/v1/stages/"},
+	{"n", "cloudipam_subnetwork.n", "/v1/subnetworks/"}, {"r", "cloudipam_secondary_range.r", "/v1/secondary-ranges/"},
+}
+
+// Create, update (only the changed field, with If-Match), import and destroy for every spec.
+func TestUnitResources(t *testing.T) {
+	for i, l := range unitLevels {
+		t.Run(l.addr, func(t *testing.T) {
+			f := newFake(t)
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories,
+				Steps: []resource.TestStep{
+					{Config: unitConfig(i+1, l.key, "one"), Check: resource.TestCheckResourceAttr(l.addr, "description", "one")},
+					{Config: unitConfig(i+1, l.key, "two"), ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(l.addr, plancheck.ResourceActionUpdate)}},
+						Check: func(s *terraform.State) error {
+							id := s.RootModule().Resources[l.addr].Primary.ID
+							p := f.requests("PATCH", l.path+id)
+							if len(p) != 1 || !reflect.DeepEqual(p[0].Body, map[string]any{"description": "two"}) || p[0].IfMatch != `"1"` {
+								t.Errorf("PATCH = %+v, want one request with only description and If-Match \"1\"", p)
+							}
+							return nil
+						}},
+					{ResourceName: l.addr, ImportState: true, ImportStateVerify: true,
+						ImportStateVerifyIgnore: []string{"prefix_length", "recursive_delete"}},
+				},
+			})
+			if d := f.requests("DELETE", l.path); len(d) != 1 || d[0].IfMatch != `"2"` {
+				t.Errorf("DELETE = %+v, want one request with If-Match \"2\"", d)
+			}
+		})
+	}
+}
+
+// prefix_length is only sent on create, never on update, and never together with cidr.
+func TestUnitPrefixLengthIsInput(t *testing.T) {
+	f := newFake(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: unitConfig(4, "n", "one")},
+			{Config: unitConfig(4, "n", "two")},
+		},
+	})
+	c := f.requests("POST", "/v1/stages/")
+	if len(c) != 1 || c[0].Body["prefix_length"] != float64(24) || c[0].Body["cidr"] != nil {
+		t.Errorf("subnetwork create body = %+v, want prefix_length 24 and no cidr", c)
+	}
+	for _, r := range f.requests("PATCH", "/v1/") {
+		if _, ok := r.Body["prefix_length"]; ok {
+			t.Errorf("PATCH sent prefix_length: %+v", r)
+		}
+	}
+}
+
+// A 404 on read drops the resource from state, so the next plan re-creates it.
+func TestUnitDeletedOutsideTerraform(t *testing.T) {
+	f := newFake(t)
+	var id string
+	cfg := unitConfig(1, "o", "x")
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg, Check: func(s *terraform.State) error {
+				id = s.RootModule().Resources["cloudipam_org.o"].Primary.ID
+				return nil
+			}},
+			{PreConfig: func() { f.remove(id) }, Config: cfg, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction("cloudipam_org.o", plancheck.ResourceActionCreate)}}},
+		},
+	})
+}
+
+type beforeApply func()
+
+func (b beforeApply) CheckPlan(context.Context, plancheck.CheckPlanRequest, *plancheck.CheckPlanResponse) {
+	b()
+}
+
+// A change between plan and apply gives a 412, which is shown with the refresh hint instead of overwriting it.
+func TestUnitStale(t *testing.T) {
+	f := newFake(t)
+	var id string
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: unitConfig(1, "o", "one"), Check: func(s *terraform.State) error {
+				id = s.RootModule().Resources["cloudipam_org.o"].Primary.ID
+				return nil
+			}},
+			{Config: unitConfig(1, "o", "two"), ExpectError: regexp.MustCompile(`(?s)changed outside Terraform, run a refresh`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{beforeApply(func() { f.touch(id) })}}},
+			{RefreshState: true, ExpectNonEmptyPlan: true}, // the destroy at the end needs the current revision
+		},
+	})
+}
+
+// recursive_delete adds ?recursive=true; without it the DELETE has no query.
+func TestUnitRecursiveDelete(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		t.Run(map[bool]string{false: "off", true: "on"}[on], func(t *testing.T) {
+			f := newFake(t)
+			extra := ""
+			if on {
+				extra = "recursive_delete = true"
+			}
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories,
+				Steps: []resource.TestStep{{Config: `
+resource "cloudipam_org" "o" {
+  name        = "acme"
+  hyperscaler = "aws"
+  ` + extra + `
+}`}},
+			})
+			d := f.requests("DELETE", "/v1/orgs/")
+			if len(d) != 1 || strings.Contains(d[0].URI, "recursive=true") != on {
+				t.Errorf("DELETE = %+v, want recursive=%v", d, on)
+			}
+		})
+	}
+}
+
+// Removing description from the configuration sends an empty string; removing region sends null.
+func TestUnitClearsOptional(t *testing.T) {
+	f := newFake(t)
+	cfg := func(extra string) string {
+		return unitConfig(4, "", "")[:strings.LastIndex(unitConfig(4, "", ""), "}")] + extra + "\n}"
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg("description = \"d\"\n  region = \"eu\""), Check: resource.TestCheckResourceAttr("cloudipam_subnetwork.n", "region", "eu")},
+			{Config: cfg(""), Check: resource.TestCheckNoResourceAttr("cloudipam_subnetwork.n", "region")},
+		},
+	})
+	p := f.requests("PATCH", "/v1/subnetworks/")
+	if len(p) != 1 || !reflect.DeepEqual(p[0].Body, map[string]any{"description": "", "region": nil}) {
+		t.Errorf("PATCH = %+v, want description \"\" and region null", p)
+	}
+}
+
+func TestUnitDataSources(t *testing.T) {
+	f := newFake(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{{Config: `
+data "cloudipam_next_available" "n" {
+  block_id        = "b1"
+  prefix_length   = 16
+  candidate_count = 2
+}
+data "cloudipam_lookup" "found" { q = "10.0.0.7" }
+data "cloudipam_lookup" "empty" { q = "nothing" }`,
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr("data.cloudipam_next_available.n", "cidr", "10.0.0.0/16"),
+				resource.TestCheckResourceAttr("data.cloudipam_next_available.n", "candidates.#", "2"),
+				resource.TestCheckResourceAttr("data.cloudipam_lookup.found", "matches.#", "1"),
+				resource.TestCheckResourceAttr("data.cloudipam_lookup.found", "matches.0.cidr", "10.0.0.0/24"),
+				resource.TestCheckResourceAttr("data.cloudipam_lookup.found", "matches.0.kind", "subnetwork"),
+				resource.TestCheckResourceAttr("data.cloudipam_lookup.empty", "matches.#", "0"),
+			)}},
+	})
+	if r := f.requests("GET", "/v1/blocks/b1/next-available"); len(r) == 0 || !strings.Contains(r[0].URI, "prefix_length=16&count=2") {
+		t.Errorf("next-available requests = %+v", r)
+	}
+}

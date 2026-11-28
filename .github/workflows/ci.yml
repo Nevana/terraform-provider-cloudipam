@@ -17,7 +17,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test ./... -coverprofile=cover.out
+      - run: go tool cover -func=cover.out | tail -1 | sed 's/^/Coverage: /' >> "$GITHUB_STEP_SUMMARY"
   lint:
     runs-on: ubuntu-latest
     steps:
