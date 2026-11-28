@@ -13,16 +13,6 @@ import (
 
 type getFunc = func(ctx context.Context, p path.Path, target any) diag.Diagnostics
 
-type tfGetter interface {
-	get(ctx context.Context, f field) (attr.Value, error)
-}
-
-type planGetter struct{ get_ getFunc }
-
-func (g planGetter) get(ctx context.Context, f field) (attr.Value, error) {
-	return readField(ctx, g.get_, f)
-}
-
 func readField(ctx context.Context, get getFunc, f field) (attr.Value, error) {
 	var d diag.Diagnostics
 	var v attr.Value
@@ -52,7 +42,7 @@ func (r *genericResource) save(ctx context.Context, obj map[string]any, prior ge
 	set("id", types.StringValue(id))
 	set("revision", types.Int64Value(int64(rev)))
 	if r.spec.parent != "" {
-		pid, _ := obj[r.spec.parentKey].(string)
+		pid, _ := obj[r.spec.parent].(string)
 		set(r.spec.parent, types.StringValue(pid))
 	}
 	if r.spec.recursive {

@@ -20,10 +20,12 @@ provider "cloudipam" {
 | `cloudipam_secondary_range` | `/v1/subnetworks/{id}/secondary-ranges` |
 
 Data sources: `cloudipam_next_available` (`block_id` or `stage_id`, `prefix_length`,
-optional `candidate_count`) and `cloudipam_lookup` (`q`; `matches` holds the deepest node of each match).
+optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`; `matches` holds the deepest node of each match).
 
 - Stages and subnetworks take `cidr` or `prefix_length` (not both). With `prefix_length` the server picks a
   free prefix and `cidr` holds it. Changing either replaces the resource.
+- `cloudipam_next_available` is read on every plan. Once a resource takes the prefix it returns the next free one,
+  so `cidr = data.cloudipam_next_available.x.cidr` changes on every run. Allocate with `prefix_length` instead.
 - Every update and delete sends `If-Match` with the stored `revision`. A `412` fails with
   "changed outside Terraform, run a refresh".
 - Orgs, blocks and stages offer `recursive_delete` (off by default).
@@ -31,7 +33,14 @@ optional `candidate_count`) and `cloudipam_lookup` (`q`; `matches` holds the dee
 - Import by id: `terraform import cloudipam_subnetwork.app <uuid>`. `prefix_length` and `recursive_delete`
   are not stored by the server and stay empty after an import.
 
-See `examples/subnet`.
+Provider settings: `url`, `token`, and for a server behind a private CA `ca_cert_file` / `ca_cert_pem`
+(or `CLOUD_IPAM_CA_CERT`). `insecure = true` (or `CLOUD_IPAM_INSECURE=true`) turns certificate verification off,
+which exposes the token to anyone on the path; it cannot be combined with a CA.
+Requests send `User-Agent: terraform-provider-cloud-ipam/<version>` and retry network errors, `429`, `502`, `503`
+and `504` (up to 4 attempts, backoff, `Retry-After` honoured). A `POST` is never repeated after `502`, `504` or a
+dropped connection, because the server may have processed it.
+
+See `examples/subnet` (it allocates with `prefix_length`, the safe pattern).
 
 ## Development
 

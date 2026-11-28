@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -36,7 +35,6 @@ type field struct {
 type spec struct {
 	typeName   string
 	parent     string // attribute holding the parent id; "" for orgs
-	parentKey  string // JSON key of the parent id in the response
 	createPath string // %s is the parent id
 	itemPath   string // %s is the id
 	recursive  bool   // offers recursive_delete
@@ -53,24 +51,24 @@ var specs = []spec{
 		{name: "name", kind: kString, required: true}, {name: "display_name", kind: kString},
 		{name: "hyperscaler", kind: kString, required: true}, {name: "deletion_protection", kind: kBool},
 	}, common...)},
-	{typeName: "block", parent: "org_id", parentKey: "org_id", createPath: "/v1/orgs/%s/blocks", itemPath: "/v1/blocks/%s",
+	{typeName: "block", parent: "org_id", createPath: "/v1/orgs/%s/blocks", itemPath: "/v1/blocks/%s",
 		recursive: true, fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "cidr", kind: kString, required: true, replace: true},
 			{name: "deletion_protection", kind: kBool},
 		}, common...)},
-	{typeName: "stage", parent: "block_id", parentKey: "block_id", createPath: "/v1/blocks/%s/stages", itemPath: "/v1/stages/%s",
+	{typeName: "stage", parent: "block_id", createPath: "/v1/blocks/%s/stages", itemPath: "/v1/stages/%s",
 		recursive: true, fields: append([]field{
 			{name: "name", kind: kString}, {name: "stage_type", kind: kString, required: true},
 			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kString, replace: true, input: true},
 			{name: "deletion_protection", kind: kBool},
 		}, common...)},
-	{typeName: "subnetwork", parent: "stage_id", parentKey: "stage_id", createPath: "/v1/stages/%s/subnetworks", itemPath: "/v1/subnetworks/%s",
+	{typeName: "subnetwork", parent: "stage_id", createPath: "/v1/stages/%s/subnetworks", itemPath: "/v1/subnetworks/%s",
 		fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "subnet_type", kind: kString, required: true},
 			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kString, replace: true, input: true},
 			{name: "region", kind: kString}, {name: "cloud_ref", kind: kString},
 		}, common...)},
-	{typeName: "secondary_range", parent: "subnetwork_id", parentKey: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
+	{typeName: "secondary_range", parent: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
 		itemPath: "/v1/secondary-ranges/%s", fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "kind", kind: kString, required: true},
 			{name: "cidr", kind: kString, required: true, replace: true},
@@ -128,12 +126,11 @@ func (r *genericResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 }
 
 // body builds the JSON for create (all known values) or update (changed values only, against state).
-func (r *genericResource) body(ctx context.Context, plan, state tfGetter) (map[string]any, error) {
+func (r *genericResource) body(ctx context.Context, plan, state getFunc) (map[string]any, error) {
 	out := map[string]any{}
 	for _, f := range r.spec.fields {
-		var pv attr.Value
-		var err error
-		if pv, err = plan.get(ctx, f); err != nil {
+		pv, err := readField(ctx, plan, f)
+		if err != nil {
 			return nil, err
 		}
 		if pv.IsNull() || pv.IsUnknown() {
@@ -143,7 +140,7 @@ func (r *genericResource) body(ctx context.Context, plan, state tfGetter) (map[s
 			if f.input {
 				continue
 			}
-			sv, err := state.get(ctx, f)
+			sv, err := readField(ctx, state, f)
 			if err != nil {
 				return nil, err
 			}
@@ -176,8 +173,7 @@ func (r *genericResource) body(ctx context.Context, plan, state tfGetter) (map[s
 }
 
 func (r *genericResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	plan := planGetter{get_: req.Plan.GetAttribute}
-	body, err := r.body(ctx, plan, nil)
+	body, err := r.body(ctx, req.Plan.GetAttribute, nil)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid configuration", err.Error())
 		return
@@ -222,7 +218,7 @@ func (r *genericResource) Update(ctx context.Context, req resource.UpdateRequest
 	var rev types.Int64
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("revision"), &rev)...)
-	body, err := r.body(ctx, planGetter{get_: req.Plan.GetAttribute}, planGetter{get_: req.State.GetAttribute})
+	body, err := r.body(ctx, req.Plan.GetAttribute, req.State.GetAttribute)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid configuration", err.Error())
 		return

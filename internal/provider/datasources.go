@@ -37,7 +37,9 @@ func (d *nextAvailable) Metadata(_ context.Context, req datasource.MetadataReque
 }
 
 func (d *nextAvailable) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
-	resp.Schema = schema.Schema{Description: "Free prefixes, lowest address first. Set block_id or stage_id.", Attributes: map[string]schema.Attribute{
+	resp.Schema = schema.Schema{Description: "Free prefixes, lowest address first. Set block_id or stage_id. " +
+		"The result changes as soon as a prefix is taken: do not feed a resource's cidr from it (the next plan would move the resource). " +
+		"Allocate with the resource's prefix_length instead; use this data source only to preview free space.", Attributes: map[string]schema.Attribute{
 		"block_id":        schema.StringAttribute{Optional: true},
 		"stage_id":        schema.StringAttribute{Optional: true},
 		"prefix_length":   schema.Int64Attribute{Required: true},

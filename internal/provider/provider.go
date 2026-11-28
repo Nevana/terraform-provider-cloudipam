@@ -3,7 +3,13 @@ package provider
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"net/http"
+	"net/url"
 	"os"
+	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -27,28 +33,97 @@ func (p *ipamProvider) Metadata(_ context.Context, _ provider.MetadataRequest, r
 
 func (p *ipamProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{
-		"url":   schema.StringAttribute{Optional: true, Description: "Base URL of cloud-ipam. Or CLOUD_IPAM_URL."},
+		"url":   schema.StringAttribute{Optional: true, Description: "Base URL of cloud-ipam (http:// or https://). Or CLOUD_IPAM_URL."},
 		"token": schema.StringAttribute{Optional: true, Sensitive: true, Description: "API token (ipam_t_…). Or CLOUD_IPAM_TOKEN."},
+		"ca_cert_file": schema.StringAttribute{Optional: true, Description: "Path to a PEM file with the CA that signed the server certificate. " +
+			"Or CLOUD_IPAM_CA_CERT. Added to the system roots."},
+		"ca_cert_pem": schema.StringAttribute{Optional: true, Description: "PEM text of the CA that signed the server certificate. Added to the system roots."},
+		"insecure": schema.BoolAttribute{Optional: true, Description: "Skip TLS certificate verification. Or CLOUD_IPAM_INSECURE=true. " +
+			"WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead."},
 	}}
 }
 
 func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
-	var url, token types.String
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("url"), &url)...)
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("token"), &token)...)
-	u, t := url.ValueString(), token.ValueString()
-	if url.IsNull() {
-		u = os.Getenv("CLOUD_IPAM_URL")
+	var cfg struct {
+		URL, Token, CAFile, CAPEM types.String
+		Insecure                  types.Bool
 	}
-	if token.IsNull() {
-		t = os.Getenv("CLOUD_IPAM_TOKEN")
+	for name, dst := range map[string]any{"url": &cfg.URL, "token": &cfg.Token, "ca_cert_file": &cfg.CAFile, "ca_cert_pem": &cfg.CAPEM, "insecure": &cfg.Insecure} {
+		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(name), dst)...)
 	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// Unknown means "computed by another resource": ValueString() would be "" and read as missing.
+	for name, v := range map[string]types.String{"url": cfg.URL, "token": cfg.Token, "ca_cert_file": cfg.CAFile, "ca_cert_pem": cfg.CAPEM} {
+		if v.IsUnknown() {
+			resp.Diagnostics.AddAttributeError(path.Root(name), "Unknown value",
+				fmt.Sprintf("The provider cannot be configured while %s is unknown. It must be known at plan time.", name))
+		}
+	}
+	if cfg.Insecure.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(path.Root("insecure"), "Unknown value", "insecure must be known at plan time.")
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	orEnv := func(v types.String, env string) string {
+		if v.IsNull() {
+			return os.Getenv(env)
+		}
+		return v.ValueString()
+	}
+	u, t := orEnv(cfg.URL, "CLOUD_IPAM_URL"), orEnv(cfg.Token, "CLOUD_IPAM_TOKEN")
 	if u == "" || t == "" {
 		resp.Diagnostics.AddError("Missing configuration", "Set url and token, or CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN.")
 		return
 	}
-	c := newClient(u, t)
+	if pu, err := url.Parse(u); err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("url"), "Invalid url", "url must start with http:// or https:// and include a host.")
+		return
+	}
+	insecure := cfg.Insecure.ValueBool()
+	if cfg.Insecure.IsNull() {
+		insecure, _ = strconv.ParseBool(os.Getenv("CLOUD_IPAM_INSECURE"))
+	}
+	tr, err := transport(cfg.CAPEM.ValueString(), orEnv(cfg.CAFile, "CLOUD_IPAM_CA_CERT"), insecure)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid TLS configuration", err.Error())
+		return
+	}
+	c := newClient(u, t, fmt.Sprintf("terraform-provider-cloud-ipam/%s (Terraform %s)", p.version, req.TerraformVersion), tr)
 	resp.ResourceData, resp.DataSourceData = c, c
+}
+
+// transport builds the HTTP transport; with no CA and no insecure it is a plain default.
+func transport(caPEM, caFile string, insecure bool) (http.RoundTripper, error) {
+	if caPEM == "" && caFile == "" && !insecure {
+		return nil, nil
+	}
+	if insecure && (caPEM != "" || caFile != "") {
+		return nil, fmt.Errorf("insecure cannot be combined with a CA certificate")
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	if insecure {
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // explicit opt-in, documented
+		return tr, nil
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil {
+		pool = x509.NewCertPool()
+	}
+	if caFile != "" {
+		b, err := os.ReadFile(caFile)
+		if err != nil {
+			return nil, err
+		}
+		caPEM += "\n" + string(b)
+	}
+	if !pool.AppendCertsFromPEM([]byte(caPEM)) {
+		return nil, fmt.Errorf("no valid PEM certificate found in ca_cert_pem or ca_cert_file")
+	}
+	tr.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	return tr, nil
 }
 
 func (p *ipamProvider) Resources(context.Context) []func() resource.Resource {

@@ -7,18 +7,24 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
 
 type client struct {
-	url, token string
-	http       *http.Client
+	url, token, userAgent string
+	http                  *http.Client
+	backoff               time.Duration // first retry delay, doubled per attempt
 }
 
-func newClient(url, token string) *client {
-	return &client{url: strings.TrimRight(url, "/"), token: token, http: &http.Client{Timeout: 30 * time.Second}}
+const maxAttempts = 4
+
+func newClient(url, token, userAgent string, tr http.RoundTripper) *client {
+	return &client{url: strings.TrimRight(url, "/"), token: token, userAgent: userAgent, backoff: 500 * time.Millisecond,
+		http: &http.Client{Timeout: 30 * time.Second, Transport: tr}}
 }
 
 // errNotFound marks a 404 so Read can drop the resource from state.
@@ -27,48 +33,71 @@ var errNotFound = errors.New("not found")
 // errStale marks a 412: the object changed since Terraform last read it.
 var errStale = errors.New("changed outside Terraform, run a refresh (terraform apply -refresh-only) and plan again")
 
-// do sends a JSON request. ifMatch > 0 adds If-Match: "<revision>". It returns the decoded object (nil for 204).
+// do sends a JSON request and retries transient failures. ifMatch > 0 adds If-Match: "<revision>".
+// It returns the decoded object (nil for 204).
 func (c *client) do(ctx context.Context, method, path string, body any, ifMatch int64) (map[string]any, error) {
-	var rd io.Reader
+	var payload []byte
 	if body != nil {
-		b, err := json.Marshal(body)
+		var err error
+		if payload, err = json.Marshal(body); err != nil {
+			return nil, err
+		}
+	}
+	// A POST may have been processed when the connection drops or the gateway fails, so only GET, PATCH and DELETE
+	// (the last two carry If-Match) are repeated then. 429 and 503 mean "not processed" and are retried for all.
+	idempotent := method != http.MethodPost
+	for attempt := 1; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, method, c.url+path, bytes.NewReader(payload))
 		if err != nil {
 			return nil, err
 		}
-		rd = bytes.NewReader(b)
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("User-Agent", c.userAgent)
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if ifMatch > 0 {
+			req.Header.Set("If-Match", fmt.Sprintf("%q", fmt.Sprint(ifMatch)))
+		}
+		resp, err := c.http.Do(req)
+		var data []byte
+		status := 0
+		if err == nil {
+			status = resp.StatusCode
+			data, err = io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+		}
+		retry := attempt < maxAttempts && ctx.Err() == nil &&
+			(err != nil && idempotent || status == 429 || status == 503 || idempotent && (status == 502 || status == 504))
+		if !retry {
+			if err != nil {
+				return nil, err
+			}
+			if status >= 300 {
+				return nil, apiError(status, data)
+			}
+			if len(data) == 0 {
+				return nil, nil
+			}
+			var out map[string]any
+			if err := json.Unmarshal(data, &out); err != nil {
+				return nil, fmt.Errorf("decode response: %w", err)
+			}
+			return out, nil
+		}
+		wait := c.backoff<<(attempt-1) + rand.N(c.backoff)
+		if resp != nil {
+			if secs, e := strconv.Atoi(resp.Header.Get("Retry-After")); e == nil && secs >= 0 {
+				wait = min(time.Duration(secs)*time.Second, time.Minute)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(wait):
+		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.url+path, rd)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if ifMatch > 0 {
-		req.Header.Set("If-Match", fmt.Sprintf("%q", fmt.Sprint(ifMatch)))
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode >= 300 {
-		return nil, apiError(resp.StatusCode, data)
-	}
-	if len(data) == 0 {
-		return nil, nil
-	}
-	var out map[string]any
-	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
-	}
-	return out, nil
 }
 
 func apiError(status int, data []byte) error {
