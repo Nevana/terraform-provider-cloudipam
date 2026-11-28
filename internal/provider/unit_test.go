@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"regexp"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 )
 
 // These tests run the provider through Terraform against fakeIPAM, so they need no server.
@@ -373,4 +375,75 @@ resource "cloudipam_org" "o" {
 			{Config: cfg("1m") + "\n", PlanOnly: true}, // the block does not cause a diff
 		},
 	})
+}
+
+// namePath builds org/block/... from the names in state, as a user would type them.
+func namePath(levels int) func(*terraform.State) (string, error) {
+	return func(s *terraform.State) (string, error) {
+		var names []string
+		for _, a := range []string{"cloudipam_org.o", "cloudipam_block.b", "cloudipam_stage.s", "cloudipam_subnetwork.n", "cloudipam_secondary_range.r"}[:levels] {
+			names = append(names, s.RootModule().Resources[a].Primary.Attributes["name"])
+		}
+		return strings.Join(names, "/"), nil
+	}
+}
+
+// Import by name path works for every hierarchy resource and agrees with the id.
+func TestUnitImportByPath(t *testing.T) {
+	for i, l := range unitLevels {
+		t.Run(l.addr, func(t *testing.T) {
+			newFake(t)
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories,
+				Steps: []resource.TestStep{
+					{Config: unitConfig(i+1, "", "")},
+					{ResourceName: l.addr, ImportState: true, ImportStateVerify: true, ImportStateIdFunc: namePath(i + 1),
+						ImportStateVerifyIgnore: []string{"prefix_length", "recursive_delete"}},
+				},
+			})
+		})
+	}
+}
+
+func TestUnitImportByPathErrors(t *testing.T) {
+	newFake(t)
+	for name, c := range map[string]struct{ id, err string }{
+		"too few names": {"acme/main", `a stage is imported as "org-name/block-name/stage-name"`},
+		"unknown name":  {"acme/nope/x", `no block named "nope"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories,
+				Steps: []resource.TestStep{
+					{Config: unitConfig(3, "", "")},
+					{ResourceName: "cloudipam_stage.s", ImportState: true, ImportStateId: c.id, ExpectError: regexp.MustCompile(c.err)},
+				},
+			})
+		})
+	}
+}
+
+// Import blocks with an id or with a resource identity (Terraform 1.12 and newer).
+func TestUnitImportIdentity(t *testing.T) {
+	for _, kind := range []resource.ImportStateKind{resource.ImportBlockWithID, resource.ImportBlockWithResourceIdentity} {
+		for i, l := range unitLevels {
+			t.Run(fmt.Sprintf("%d/%s", kind, l.addr), func(t *testing.T) {
+				newFake(t)
+				resource.UnitTest(t, resource.TestCase{
+					ProtoV6ProviderFactories: factories,
+					TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_12_0)},
+					Steps: []resource.TestStep{
+						{Config: cidrConfig(i + 1)},
+						{ResourceName: l.addr, ImportState: true, ImportStateKind: kind},
+					},
+				})
+			})
+		}
+	}
+}
+
+// cidrConfig is unitConfig with explicit cidrs, so an import block plans no change (prefix_length is not stored by the
+// server and shows up as a state-only update after an import).
+func cidrConfig(levels int) string {
+	return strings.NewReplacer("prefix_length = 16", `cidr = "10.1.0.0/16"`, "prefix_length = 24", `cidr = "10.1.0.0/24"`).Replace(unitConfig(levels, "", ""))
 }

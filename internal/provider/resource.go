@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -12,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
@@ -20,6 +23,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -314,6 +318,7 @@ func (r *genericResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 	r.save(ctx, obj, req.Plan.GetAttribute, &resp.State, &resp.Diagnostics)
+	setIdentity(ctx, resp.State, resp.Identity, &resp.Diagnostics)
 }
 
 func (r *genericResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -321,6 +326,7 @@ func (r *genericResource) Read(ctx context.Context, req resource.ReadRequest, re
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
 	obj, err := r.c.do(ctx, "GET", fmt.Sprintf(r.spec.itemPath, id.ValueString()), nil, 0)
 	if err == errNotFound {
+		setIdentity(ctx, resp.State, resp.Identity, &resp.Diagnostics) // the framework wants one even when the object is gone
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -329,6 +335,7 @@ func (r *genericResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 	r.save(ctx, obj, req.State.GetAttribute, &resp.State, &resp.Diagnostics)
+	setIdentity(ctx, resp.State, resp.Identity, &resp.Diagnostics)
 }
 
 func (r *genericResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -357,6 +364,7 @@ func (r *genericResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 	r.save(ctx, obj, req.Plan.GetAttribute, &resp.State, &resp.Diagnostics)
+	setIdentity(ctx, resp.State, resp.Identity, &resp.Diagnostics)
 }
 
 func (r *genericResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -382,8 +390,88 @@ func (r *genericResource) Delete(ctx context.Context, req resource.DeleteRequest
 	}
 }
 
+// parentType maps a parent attribute to the spec type it points at.
+var parentType = map[string]string{"org_id": "org", "block_id": "block", "stage_id": "stage", "subnetwork_id": "subnetwork"}
+
+// resolvePath turns "org/block/stage/subnetwork" (as deep as the resource is) into the id of the last object.
+func (r *genericResource) resolvePath(ctx context.Context, p string) (string, error) {
+	var chain []spec // from the resource up to the org
+	for s, ok := r.spec, true; ok; {
+		chain = append([]spec{s}, chain...)
+		var t string
+		if t, ok = parentType[s.parent]; ok {
+			for _, c := range specs {
+				if c.typeName == t {
+					s = c
+				}
+			}
+		}
+	}
+	names := strings.Split(p, "/")
+	if len(names) != len(chain) {
+		return "", fmt.Errorf("a %s is imported as %q: %d names separated by /, got %d", r.spec.typeName, pathExample(chain), len(chain), len(names))
+	}
+	id := ""
+	for i, s := range chain {
+		obj, err := findByKey(ctx, r.c, s, id, names[i])
+		if err != nil {
+			return "", err
+		}
+		id, _ = obj["id"].(string)
+	}
+	return id, nil
+}
+
+func pathExample(chain []spec) string {
+	var t []string
+	for _, s := range chain {
+		t = append(t, s.typeName+"-name")
+	}
+	return strings.Join(t, "/")
+}
+
+// ImportState takes the id, a name path such as acme/main/prod/app (not for catalog entries, whose id is the slug),
+// or a resource identity.
 func (r *genericResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	id := req.ID
+	if id == "" && req.Identity != nil {
+		resp.Diagnostics.Append(req.Identity.GetAttribute(ctx, path.Root("id"), &id)...)
+	}
+	if r.spec.idField == "" && id != "" {
+		isName := strings.Contains(id, "/")
+		if !isName && r.spec.parent == "" { // an org path is a single name: it is one when no org has that id
+			_, err := r.c.do(ctx, "GET", fmt.Sprintf(r.spec.itemPath, url.PathEscape(id)), nil, 0)
+			isName = err == errNotFound
+		}
+		if isName {
+			var err error
+			if id, err = r.resolvePath(ctx, id); err != nil {
+				resp.Diagnostics.AddError("Import failed", err.Error())
+				return
+			}
+		}
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
+	if resp.Identity != nil {
+		resp.Diagnostics.Append(resp.Identity.SetAttribute(ctx, path.Root("id"), id)...)
+	}
+}
+
+// IdentitySchema makes the id the resource identity (Terraform 1.12 and newer).
+func (r *genericResource) IdentitySchema(_ context.Context, _ resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{Attributes: map[string]identityschema.Attribute{
+		"id": identityschema.StringAttribute{RequiredForImport: true},
+	}}
+}
+
+// setIdentity copies the id from state to the identity, when Terraform supports identities.
+func setIdentity(ctx context.Context, st tfsdk.State, ident *tfsdk.ResourceIdentity, diags *diag.Diagnostics) {
+	if ident == nil {
+		return
+	}
+	var id types.String
+	diags.Append(st.GetAttribute(ctx, path.Root("id"), &id)...)
+	diags.Append(ident.SetAttribute(ctx, path.Root("id"), id)...)
 }
 
 // UpgradeState converts prefix_length from the version 0 string to a number.

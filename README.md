@@ -39,7 +39,8 @@ optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`
 - Every resource accepts `timeouts { create, update, delete }` (default 20 minutes each).
 - Orgs, blocks and stages offer `recursive_delete` (off by default).
 - Blocks follow the server's `protect_new_blocks` setting: set `deletion_protection = false` to destroy one.
-- Import by id: `terraform import cloudipam_subnetwork.app <uuid>`. `prefix_length` and `recursive_delete`
+- Import by id (`terraform import cloudipam_subnetwork.app <uuid>`), by name path (`acme/main/prod/app`; orgs by name) or, with
+  Terraform 1.12+, by resource identity. `prefix_length` and `recursive_delete`
   are not stored by the server and stay empty after an import; a configured `prefix_length` that matches the imported
   `cidr` plans an in-place update, not a replacement.
 

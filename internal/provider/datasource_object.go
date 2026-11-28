@@ -114,8 +114,17 @@ func (d *objectData) Read(ctx context.Context, req datasource.ReadRequest, resp 
 
 // find pages through the parent's collection for an exact match on the key.
 func (d *objectData) find(ctx context.Context, parent, key string) (map[string]any, error) {
-	base := d.spec.createPath
-	if d.spec.parent != "" {
+	return findByKey(ctx, d.c, d.spec, parent, key)
+}
+
+// findByKey returns the one object of spec in the parent's collection whose name (slug for catalog entries) is key.
+func findByKey(ctx context.Context, c *client, s spec, parent, key string) (map[string]any, error) {
+	keyField := "name"
+	if s.idField != "" {
+		keyField = s.idField
+	}
+	base := s.createPath
+	if s.parent != "" {
 		base = fmt.Sprintf(base, url.PathEscape(parent))
 	}
 	var found []map[string]any
@@ -124,13 +133,13 @@ func (d *objectData) find(ctx context.Context, parent, key string) (map[string]a
 		if cursor != "" {
 			p += "&cursor=" + url.QueryEscape(cursor)
 		}
-		page, err := d.c.do(ctx, "GET", p, nil, 0)
+		page, err := c.do(ctx, "GET", p, nil, 0)
 		if err != nil {
 			return nil, err
 		}
 		items, _ := page["items"].([]any)
 		for _, it := range items {
-			if o, ok := it.(map[string]any); ok && o[d.key()] == key {
+			if o, ok := it.(map[string]any); ok && o[keyField] == key {
 				found = append(found, o)
 			}
 		}
@@ -140,9 +149,9 @@ func (d *objectData) find(ctx context.Context, parent, key string) (map[string]a
 	}
 	switch len(found) {
 	case 0:
-		return nil, fmt.Errorf("no %s named %q", d.spec.typeName, key)
+		return nil, fmt.Errorf("no %s named %q", s.typeName, key)
 	case 1:
 		return found[0], nil
 	}
-	return nil, fmt.Errorf("%d %s objects are named %q; look it up by id", len(found), d.spec.typeName, key)
+	return nil, fmt.Errorf("%d %s objects are named %q; look it up by id", len(found), s.typeName, key)
 }
