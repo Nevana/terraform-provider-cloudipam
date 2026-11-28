@@ -1,5 +1,8 @@
 # terraform-provider-cloud-ipam
 
+[![ci](https://github.com/Nevana/terraform-provider-cloud-ipam/actions/workflows/ci.yml/badge.svg)](https://github.com/Nevana/terraform-provider-cloud-ipam/actions/workflows/ci.yml)
+[![license](https://img.shields.io/github/license/Nevana/terraform-provider-cloud-ipam)](LICENSE)
+
 Terraform and OpenTofu provider for [cloud-ipam](https://github.com/Nevana/cloudIPAM).
 
 ```hcl
@@ -74,3 +77,13 @@ logged and is masked if it would be.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) (`make check`, `make testacc`, `make docs`), the
 [Code of Conduct](CODE_OF_CONDUCT.md), the [security policy](SECURITY.md) and the [changelog](CHANGELOG.md).
+
+## Supported versions
+
+| Component | Version | Status |
+| --- | --- | --- |
+| cloud-ipam server | 0.1.0 or newer (checked when the provider is configured) | acceptance tests run against 0.1.0-rc.1 |
+| Terraform | 1.8.1 | unit and acceptance tests pass locally; the CI matrix is tracked in [#13](https://github.com/Nevana/terraform-provider-cloud-ipam/issues/13) |
+| OpenTofu | 1.6.2 | unit tests pass locally (`TF_ACC_TERRAFORM_PATH=$(which tofu) TF_ACC_PROVIDER_NAMESPACE=hashicorp TF_ACC_PROVIDER_HOST=registry.opentofu.org go test ./...`) |
+
+Other versions are untested until the matrix runs in CI.

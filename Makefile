@@ -4,7 +4,7 @@ help: ## Show this list
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-8s %s\n", $$1, $$2}'
 
 test: ## Unit tests against the fake server (no cloud-ipam needed; Terraform is downloaded if missing)
-	go test ./... -count=1
+	go test ./... -count=1 -coverprofile=cover.out
 
 testacc: ## Acceptance tests; needs TF_ACC=1, CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN of a running cloud-ipam
 	TF_ACC=1 go test ./... -count=1 -timeout 20m
