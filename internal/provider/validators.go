@@ -78,7 +78,7 @@ func stringValidators(typeName, field string) []validator.String {
 			return []validator.String{dnsCheck}
 		}
 		return []validator.String{slugCheck}
-	case "hyperscaler", "stage_type", "subnet_type":
+	case "hyperscaler", "stage_type", "subnet_type", "slug":
 		return []validator.String{slugCheck}
 	case "cidr":
 		return []validator.String{cidrCheck}

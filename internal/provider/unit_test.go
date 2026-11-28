@@ -238,3 +238,51 @@ data "cloudipam_lookup" "empty" { q = "nothing" }`,
 		t.Errorf("next-available requests = %+v", r)
 	}
 }
+
+// The catalog resources are identified by their slug, which is also the import ID.
+func TestUnitCatalog(t *testing.T) {
+	for _, c := range []struct{ addr, path, cfg string }{
+		{"cloudipam_hyperscaler.h", "/v1/hyperscalers/", `
+resource "cloudipam_hyperscaler" "h" {
+  slug                    = "onprem"
+  display_name            = "On premises"
+  reserved_ips_per_subnet = 2
+  description             = "DESC"
+}`},
+		{"cloudipam_stage_type.t", "/v1/stage-types/", `
+resource "cloudipam_stage_type" "t" {
+  slug         = "perf"
+  display_name = "Performance"
+  sort_order   = 35
+  description  = "DESC"
+}`},
+		{"cloudipam_subnet_type.t", "/v1/subnet-types/", `
+resource "cloudipam_subnet_type" "t" {
+  slug         = "mgmt"
+  display_name = "Management"
+  description  = "DESC"
+}`},
+	} {
+		t.Run(c.addr, func(t *testing.T) {
+			f := newFake(t)
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories,
+				Steps: []resource.TestStep{
+					{Config: strings.Replace(c.cfg, "DESC", "one", 1), Check: resource.TestCheckResourceAttrSet(c.addr, "id")},
+					{Config: strings.Replace(c.cfg, "DESC", "two", 1), Check: func(s *terraform.State) error {
+						id := s.RootModule().Resources[c.addr].Primary.ID
+						p := f.requests("PATCH", c.path+id)
+						if len(p) != 1 || !reflect.DeepEqual(p[0].Body, map[string]any{"description": "two"}) || p[0].IfMatch != `"1"` {
+							t.Errorf("PATCH = %+v, want only description with If-Match \"1\"", p)
+						}
+						return nil
+					}},
+					{ResourceName: c.addr, ImportState: true, ImportStateVerify: true},
+				},
+			})
+			if d := f.requests("DELETE", c.path); len(d) != 1 || d[0].IfMatch != `"2"` {
+				t.Errorf("DELETE = %+v, want one request with If-Match \"2\"", d)
+			}
+		})
+	}
+}

@@ -37,7 +37,7 @@ resource "cloudipam_org" "acme" {
 
 ### Read-Only
 
-- `id` (String) UUID assigned by the server; also the import ID.
+- `id` (String) Identifier assigned by the server (a UUID; the slug for catalog entries); also the import ID.
 - `revision` (Number) Sent as If-Match on update and delete.
 
 ## Import

@@ -128,7 +128,19 @@ func (f *fakeIPAM) create(s spec, parent string, body map[string]any) map[string
 	if _, ok := o["cidr"]; !ok {
 		o["cidr"] = fmt.Sprintf("10.%d.0.0/%v", f.next, body["prefix_length"])
 	}
-	f.objs[o["id"].(string)] = o
+	key := o["id"].(string)
+	if s.idField != "" { // catalog entries are identified by their slug and have no id
+		key = o[s.idField].(string)
+		delete(o, "id")
+		o["sort_order"], o["reserved_ips_per_subnet"] = float64(100), float64(0)
+		for k, v := range body {
+			o[k] = v
+		}
+		if _, ok := body["enabled"]; !ok && s.typeName == "hyperscaler" {
+			o["enabled"] = true
+		}
+	}
+	f.objs[key] = o
 	return o
 }
 

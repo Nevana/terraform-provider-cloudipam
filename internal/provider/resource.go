@@ -48,7 +48,14 @@ type spec struct {
 	createPath string // %s is the parent id
 	itemPath   string // %s is the id
 	recursive  bool   // offers recursive_delete
+	idField    string // JSON property that identifies the object; "id" when empty (catalog entries use "slug")
 	fields     []field
+}
+
+// catalogFields are shared by stage and subnet types.
+var catalogFields = []field{
+	{name: "slug", kind: kString, required: true, replace: true}, {name: "display_name", kind: kString, required: true},
+	{name: "description", kind: kString, empty: true}, {name: "sort_order", kind: kInt}, {name: "is_default", kind: kBool},
 }
 
 var common = []field{
@@ -83,25 +90,39 @@ var specs = []spec{
 			{name: "name", kind: kString, required: true}, {name: "kind", kind: kString, required: true},
 			{name: "cidr", kind: kString, required: true},
 		}, common...)},
+	{typeName: "hyperscaler", idField: "slug", itemPath: "/v1/hyperscalers/%s", createPath: "/v1/hyperscalers", fields: []field{
+		{name: "slug", kind: kString, required: true, replace: true}, {name: "display_name", kind: kString, required: true},
+		{name: "description", kind: kString, empty: true}, {name: "reserved_ips_per_subnet", kind: kInt}, {name: "enabled", kind: kBool},
+	}},
+	{typeName: "stage_type", idField: "slug", itemPath: "/v1/stage-types/%s", createPath: "/v1/stage-types", fields: catalogFields},
+	{typeName: "subnet_type", idField: "slug", itemPath: "/v1/subnet-types/%s", createPath: "/v1/subnet-types", fields: catalogFields},
 }
 
 // fieldDocs describes the attributes shared by the five resources.
 var fieldDocs = map[string]string{
-	"name":                "Name, unique among its siblings.",
-	"display_name":        "Human-readable name.",
-	"hyperscaler":         "Cloud provider slug the org allocates for, for example `aws`, `azure` or `gcp`. Must be enabled on the server.",
-	"description":         "Free-text description.",
-	"labels":              "Key-value labels.",
-	"deletion_protection": "Refuse deletion while true. Blocks follow the server's `protect_new_blocks` setting by default.",
-	"cidr":                "Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.",
-	"stage_type":          "Stage type slug, for example `dev` or `prod`. Must exist on the server.",
-	"subnet_type":         "Subnet type slug, for example `internal`. Must exist on the server.",
-	"region":              "Cloud region of the subnetwork.",
-	"cloud_ref":           "Identifier of the cloud network object that uses this subnetwork.",
-	"kind":                "Kind of secondary range, for example `pods` or `services`.",
+	"name":                    "Name, unique among its siblings.",
+	"display_name":            "Human-readable name.",
+	"hyperscaler":             "Cloud provider slug the org allocates for, for example `aws`, `azure` or `gcp`. Must be enabled on the server.",
+	"description":             "Free-text description.",
+	"labels":                  "Key-value labels.",
+	"deletion_protection":     "Refuse deletion while true. Blocks follow the server's `protect_new_blocks` setting by default.",
+	"cidr":                    "Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.",
+	"stage_type":              "Stage type slug, for example `dev` or `prod`. Must exist on the server.",
+	"subnet_type":             "Subnet type slug, for example `internal`. Must exist on the server.",
+	"region":                  "Cloud region of the subnetwork.",
+	"cloud_ref":               "Identifier of the cloud network object that uses this subnetwork.",
+	"kind":                    "Kind of secondary range, for example `pods` or `services`.",
+	"slug":                    "Identifier used to reference the entry from other resources; changing it replaces the resource.",
+	"sort_order":              "Position in lists, 0 to 10000; the server defaults to 100.",
+	"is_default":              "Whether the entry is one of the server's defaults.",
+	"enabled":                 "Whether the hyperscaler can be selected for new orgs; the server defaults to true.",
+	"reserved_ips_per_subnet": "Addresses the cloud reserves in every subnet, 0 to 256.",
 }
 
 var typeDocs = map[string]string{
+	"hyperscaler":     "A cloud provider that orgs allocate for, with the addresses it reserves per subnet.",
+	"stage_type":      "A stage type, for example `prod`, that stages refer to.",
+	"subnet_type":     "A subnetwork type, for example `internal`, that subnetworks refer to.",
 	"org":             "An organization: the top level that owns blocks.",
 	"block":           "An address block of an org.",
 	"stage":           "A stage (for example prod) carved out of a block.",
@@ -131,7 +152,7 @@ func (r *genericResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 // schemaVersion is 1 for resources with prefix_length, which was a string in version 0.
 func (r *genericResource) schemaVersion() int64 {
 	for _, f := range r.spec.fields {
-		if f.kind == kInt {
+		if f.name == "prefix_length" {
 			return 1
 		}
 	}
@@ -141,7 +162,7 @@ func (r *genericResource) schemaVersion() int64 {
 // schema builds the schema; legacy gives the version 0 shape (prefix_length as string) for the state upgrader.
 func (r *genericResource) schema(legacy bool) schema.Schema {
 	attrs := map[string]schema.Attribute{
-		"id": schema.StringAttribute{Computed: true, Description: "UUID assigned by the server; also the import ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+		"id": schema.StringAttribute{Computed: true, Description: "Identifier assigned by the server (a UUID; the slug for catalog entries); also the import ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"revision": schema.Int64Attribute{
 			Computed: true, Description: "Sent as If-Match on update and delete.",
 		},
@@ -168,6 +189,11 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 			}
 			attrs[f.name] = a
 		case kInt:
+			if !f.input {
+				attrs[f.name] = schema.Int64Attribute{Description: fieldDocs[f.name], Optional: true, Computed: true,
+					PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()}}
+				continue
+			}
 			if legacy {
 				attrs[f.name] = schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
 				continue

@@ -40,7 +40,11 @@ func readField(ctx context.Context, get getFunc, f field) (attr.Value, error) {
 // keep their prior value.
 func (r *genericResource) save(ctx context.Context, obj map[string]any, prior getFunc, st *tfsdk.State, diags *diag.Diagnostics) {
 	set := func(name string, v attr.Value) { diags.Append(st.SetAttribute(ctx, path.Root(name), v)...) }
-	id, _ := obj["id"].(string)
+	idField := "id"
+	if r.spec.idField != "" {
+		idField = r.spec.idField
+	}
+	id, _ := obj[idField].(string)
 	rev, _ := obj["revision"].(float64)
 	set("id", types.StringValue(id))
 	set("revision", types.Int64Value(int64(rev)))
@@ -62,6 +66,12 @@ func (r *genericResource) save(ctx context.Context, obj map[string]any, prior ge
 		}
 		raw := obj[f.name]
 		switch f.kind {
+		case kInt:
+			if n, ok := raw.(float64); ok {
+				set(f.name, types.Int64Value(int64(n)))
+			} else {
+				set(f.name, types.Int64Null())
+			}
 		case kBool:
 			b, ok := raw.(bool)
 			if !ok {

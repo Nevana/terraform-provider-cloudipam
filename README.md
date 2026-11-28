@@ -18,6 +18,9 @@ provider "cloudipam" {
 | `cloudipam_stage` | `/v1/blocks/{id}/stages` |
 | `cloudipam_subnetwork` | `/v1/stages/{id}/subnetworks` |
 | `cloudipam_secondary_range` | `/v1/subnetworks/{id}/secondary-ranges` |
+| `cloudipam_hyperscaler` | `/v1/hyperscalers` (imported by slug) |
+| `cloudipam_stage_type` | `/v1/stage-types` (imported by slug) |
+| `cloudipam_subnet_type` | `/v1/subnet-types` (imported by slug) |
 
 Data sources: `cloudipam_next_available` (`block_id` or `stage_id`, `prefix_length`,
 optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`; `matches` holds the deepest node of each match).
