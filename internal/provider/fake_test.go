@@ -62,6 +62,9 @@ func newFake(t *testing.T) *fakeIPAM {
 			}
 		}
 		switch p := r.URL.Path; {
+		case strings.HasPrefix(p, "/v1/iam/"):
+			f.iam(r, body, reply)
+			return
 		case p == "/healthz":
 			reply(200, map[string]any{"status": "ok", "version": "dev"})
 			return
@@ -215,6 +218,105 @@ func (f *fakeIPAM) requests(method, prefix string) []fakeReq {
 		if r.Method == method && strings.HasPrefix(r.URI, prefix) {
 			out = append(out, r)
 		}
+	}
+	return out
+}
+
+// iam serves the access-control endpoints the provider uses: roles by name, groups, service accounts and tokens.
+// Objects live in f.objs under "role:<name>", "group:<id>", "sa:<id>" and "token:<id>".
+func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any)) {
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/iam/"), "/") // roles | roles/custom.x | service-accounts/<id>/tokens/<tid>
+	kind := map[string]string{"roles": "role", "groups": "group", "service-accounts": "sa"}[parts[0]]
+	if kind == "" {
+		reply(404, nil)
+		return
+	}
+	f.next++
+	if len(parts) >= 3 && parts[2] == "tokens" {
+		sa := f.objs["sa:"+parts[1]]
+		switch {
+		case sa == nil:
+			reply(404, nil)
+		case len(parts) == 3 && r.Method == "POST":
+			id := fmt.Sprintf("t-%d", f.next)
+			o := map[string]any{"id": id, "name": body["name"], "expires_at": "2030-01-01T00:00:00Z", "sa": parts[1]}
+			f.objs["token:"+id] = o
+			out := map[string]any{"id": id, "name": body["name"], "expires_at": o["expires_at"], "token": "ipam_t_secret" + id}
+			reply(201, out)
+		case len(parts) == 3 && r.Method == "GET":
+			var items []any
+			for k, o := range f.objs {
+				if strings.HasPrefix(k, "token:") && o["sa"] == parts[1] {
+					items = append(items, o)
+				}
+			}
+			reply(200, map[string]any{"items": items})
+		case len(parts) == 4 && r.Method == "DELETE":
+			delete(f.objs, "token:"+parts[3])
+			reply(204, nil)
+		default:
+			reply(405, nil)
+		}
+		return
+	}
+	switch {
+	case len(parts) == 1 && r.Method == "POST":
+		o := map[string]any{"revision": 1.0}
+		for k, v := range body {
+			o[k] = v
+		}
+		key := fmt.Sprintf("g-%d", f.next)
+		switch kind {
+		case "role":
+			key = fmt.Sprint(body["name"])
+			o["id"], o["builtin"] = "roles/custom."+key, false
+			delete(o, "name")
+		case "group":
+			o["id"] = key
+			o["members"] = groupMembers(body["members"], nil)
+		case "sa":
+			o["id"], o["disabled"] = key, false
+		}
+		f.objs[kind+":"+key] = o
+		reply(201, o)
+	case len(parts) >= 2:
+		key := strings.TrimPrefix(strings.TrimPrefix(parts[1], "roles/"), "custom.")
+		o := f.objs[kind+":"+key]
+		if o == nil {
+			reply(404, map[string]any{"detail": "not found"})
+			return
+		}
+		switch r.Method {
+		case "GET":
+			reply(200, o)
+		case "PATCH":
+			if kind == "sa" && r.Header.Get("If-Match") != fmt.Sprintf(`"%d"`, int(o["revision"].(float64))) {
+				reply(412, nil)
+				return
+			}
+			for k, v := range body {
+				if k == "members" {
+					o[k] = groupMembers(v, o[k])
+				} else {
+					o[k] = v
+				}
+			}
+			o["revision"] = o["revision"].(float64) + 1
+			reply(200, o)
+		case "DELETE":
+			delete(f.objs, kind+":"+key)
+			reply(204, nil)
+		}
+	default:
+		reply(405, nil)
+	}
+}
+
+// groupMembers replaces the manual members and keeps one member synced from an identity provider.
+func groupMembers(manual, _ any) []any {
+	out := []any{map[string]any{"user_id": "synced-user", "source": "idp"}}
+	for _, id := range manual.([]any) {
+		out = append(out, map[string]any{"user_id": id, "source": "manual"})
 	}
 	return out
 }

@@ -25,3 +25,11 @@ it reads the stage with the `cloudipam_stage` data source. For objects the token
 
 Built-in roles and custom roles (`roles/custom.<name>`, built from single permissions) are described in the cloud-ipam
 IAM documentation.
+
+## Managing access with Terraform
+
+`cloudipam_role`, `cloudipam_group`, `cloudipam_service_account` and `cloudipam_service_account_token` manage the access
+objects themselves and need a super admin token. The token secret is stored in the Terraform state (sensitive), so
+protect the state and rotate the token before it expires; a token that expired or was revoked is removed from the state
+and created again by the next apply. Role bindings (`PUT /v1/iam/policy`), identity providers and settings are not
+managed by the provider yet.

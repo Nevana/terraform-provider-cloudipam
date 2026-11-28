@@ -164,7 +164,11 @@ func (p *ipamProvider) Resources(context.Context) []func() resource.Resource {
 	for _, s := range specs {
 		out = append(out, func() resource.Resource { return &genericResource{spec: s} })
 	}
-	return out
+	return append(out,
+		func() resource.Resource { return &roleResource{} },
+		func() resource.Resource { return &groupResource{} },
+		func() resource.Resource { return &saResource{} },
+		func() resource.Resource { return &tokenResource{} })
 }
 
 func (p *ipamProvider) DataSources(context.Context) []func() datasource.DataSource {

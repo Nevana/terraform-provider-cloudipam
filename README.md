@@ -24,6 +24,10 @@ provider "cloudipam" {
 | `cloudipam_hyperscaler` | `/v1/hyperscalers` (imported by slug) |
 | `cloudipam_stage_type` | `/v1/stage-types` (imported by slug) |
 | `cloudipam_subnet_type` | `/v1/subnet-types` (imported by slug) |
+| `cloudipam_role` | `/v1/iam/roles` (custom roles; super admin) |
+| `cloudipam_group` | `/v1/iam/groups` (manual members; super admin) |
+| `cloudipam_service_account` | `/v1/iam/service-accounts` (super admin) |
+| `cloudipam_service_account_token` | `/v1/iam/service-accounts/{id}/tokens` (secret in the sensitive `token`; super admin) |
 
 Data sources: `cloudipam_org`, `cloudipam_block`, `cloudipam_stage`, `cloudipam_subnetwork`, `cloudipam_hyperscaler`,
 `cloudipam_stage_type` and `cloudipam_subnet_type` read an existing object by `id` (or by `name` and its parent id; by `slug` for
