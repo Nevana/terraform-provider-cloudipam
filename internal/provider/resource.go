@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -139,7 +140,8 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 				continue
 			}
 			attrs[f.name] = schema.Int64Attribute{Optional: true, Description: "Prefix length to allocate; mutually exclusive with cidr. Not returned by the server.",
-				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()}}
+				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplaceIf(replacePrefix,
+					"Replaces the resource when the prefix length differs from the one of the current cidr.", "")}}
 		case kBool:
 			attrs[f.name] = schema.BoolAttribute{Optional: true, Computed: true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
@@ -176,15 +178,9 @@ func (r *genericResource) body(ctx context.Context, plan, state getFunc) (map[st
 		}
 		switch v := pv.(type) {
 		case types.String:
-			if f.name == "prefix_length" {
-				var n int
-				if _, err := fmt.Sscan(v.ValueString(), &n); err != nil {
-					return nil, fmt.Errorf("prefix_length must be a number: %w", err)
-				}
-				out[f.name] = n
-			} else {
-				out[f.name] = v.ValueString()
-			}
+			out[f.name] = v.ValueString()
+		case types.Int64:
+			out[f.name] = v.ValueInt64()
 		case types.Bool:
 			out[f.name] = v.ValueBool()
 		case types.Map:
@@ -313,4 +309,16 @@ func (r *genericResource) UpgradeState(_ context.Context) map[int64]resource.Sta
 		m["prefix_length"] = n
 		resp.State.Raw = tftypes.NewValue(resp.State.Raw.Type(), m)
 	}}}
+}
+
+// replacePrefix skips the replacement when prefix_length matches the stored cidr: the server never returns
+// prefix_length, so it is null after an import, and switching to an equal cidr changes nothing.
+func replacePrefix(ctx context.Context, req planmodifier.Int64Request, resp *int64planmodifier.RequiresReplaceIfFuncResponse) {
+	if req.State.Raw.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
+		return
+	}
+	var cidr types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("cidr"), &cidr)...)
+	p, err := netip.ParsePrefix(cidr.ValueString())
+	resp.RequiresReplace = err != nil || int64(p.Bits()) != req.PlanValue.ValueInt64()
 }

@@ -23,7 +23,7 @@ Data sources: `cloudipam_next_available` (`block_id` or `stage_id`, `prefix_leng
 optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`; `matches` holds the deepest node of each match).
 
 - Stages and subnetworks take `cidr` or `prefix_length` (not both). With `prefix_length` the server picks a
-  free prefix and `cidr` holds it. `prefix_length` is a number; state written with the old string type is upgraded. Changing either replaces the resource.
+  free prefix and `cidr` holds it. `prefix_length` is a number; state written with the old string type is upgraded. Changing `prefix_length` to a different length replaces the resource; switching to the equal `cidr` does not.
 - `cloudipam_next_available` is read on every plan. Once a resource takes the prefix it returns the next free one,
   so `cidr = data.cloudipam_next_available.x.cidr` changes on every run. Allocate with `prefix_length` instead.
 - Every update and delete sends `If-Match` with the stored `revision`. A `412` fails with
@@ -31,7 +31,8 @@ optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`
 - Orgs, blocks and stages offer `recursive_delete` (off by default).
 - Blocks follow the server's `protect_new_blocks` setting: set `deletion_protection = false` to destroy one.
 - Import by id: `terraform import cloudipam_subnetwork.app <uuid>`. `prefix_length` and `recursive_delete`
-  are not stored by the server and stay empty after an import.
+  are not stored by the server and stay empty after an import; a configured `prefix_length` that matches the imported
+  `cidr` plans an in-place update, not a replacement.
 
 Provider settings: `url`, `token`, and for a server behind a private CA `ca_cert_file` / `ca_cert_pem`
 (or `CLOUD_IPAM_CA_CERT`). `insecure = true` (or `CLOUD_IPAM_INSECURE=true`) turns certificate verification off,

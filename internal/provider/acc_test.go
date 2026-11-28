@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 var factories = map[string]func() (tfprotov6.ProviderServer, error){
@@ -60,6 +61,49 @@ resource "cloudipam_secondary_range" "r" {
 			{ResourceName: "cloudipam_subnetwork.n", ImportState: true, ImportStateVerify: true,
 				ImportStateVerifyIgnore: []string{"prefix_length"}},
 			{ResourceName: "cloudipam_secondary_range.r", ImportState: true, ImportStateVerify: true},
+		},
+	})
+}
+
+// A subnetwork that switches from prefix_length to the equal cidr stays; a different prefix_length replaces it.
+func TestAccPrefixLengthVsCIDR(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+	}
+	cfg := func(alloc string) string {
+		return `
+resource "cloudipam_org" "o" {
+  name        = "tfacc-prefix"
+  hyperscaler = "aws"
+}
+resource "cloudipam_block" "b" {
+  org_id              = cloudipam_org.o.id
+  name                = "main"
+  cidr                = "10.0.0.0/8"
+  deletion_protection = false
+}
+resource "cloudipam_stage" "s" {
+  block_id   = cloudipam_block.b.id
+  stage_type = "prod"
+  cidr       = "10.0.0.0/16"
+}
+resource "cloudipam_subnetwork" "n" {
+  stage_id    = cloudipam_stage.s.id
+  name        = "app"
+  subnet_type = "internal"
+  ` + alloc + `
+}`
+	}
+	action := func(a plancheck.ResourceActionType) resource.ConfigPlanChecks {
+		return resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("cloudipam_subnetwork.n", a)}}
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg("prefix_length = 24")},
+			{Config: cfg(`cidr = "10.0.0.0/24"`), ConfigPlanChecks: action(plancheck.ResourceActionUpdate)},
+			{Config: cfg("prefix_length = 24"), ConfigPlanChecks: action(plancheck.ResourceActionUpdate)},
+			{Config: cfg("prefix_length = 25"), ConfigPlanChecks: action(plancheck.ResourceActionDestroyBeforeCreate)},
 		},
 	})
 }
