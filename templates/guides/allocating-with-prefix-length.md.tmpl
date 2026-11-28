@@ -1,0 +1,28 @@
+---
+page_title: "Allocating with prefix_length"
+---
+
+# Allocating with prefix_length
+
+To get a free range, set `prefix_length` on a stage or subnetwork. The server picks the lowest free prefix of that length
+when the object is created, and `cidr` holds the result from then on.
+
+{{ tffile "examples/guides/allocate.tf" }}
+
+## Why not `cloudipam_next_available`?
+
+The `cloudipam_next_available` data source is read on **every plan** and answers with the next free prefix *at that
+moment*. Once a resource has taken that prefix, the data source returns the next one, so
+`cidr = data.cloudipam_next_available.x.cidr` changes on every run and the plan wants to move the resource. Use the data
+source only to preview free space, for example in an `output`.
+
+## Rules
+
+- `cidr` and `prefix_length` are mutually exclusive; `terraform validate` reports both together.
+- Changing `prefix_length` to a different length replaces the resource (a new range is allocated, so anything that uses
+  the old `cidr` is replaced too). Switching from `prefix_length = 24` to the equal `cidr = "10.0.0.0/24"` is an
+  in-place update.
+- `prefix_length` is never returned by the server. After an import it stays empty, and a configured `prefix_length` that
+  matches the imported `cidr` does not cause a replacement.
+- Changing `cidr` updates the object in place; the server refuses a change that would orphan a child or overlap a
+  sibling.

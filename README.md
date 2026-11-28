@@ -57,3 +57,9 @@ TF_ACC=1 CLOUD_IPAM_URL=… CLOUD_IPAM_TOKEN=… go test ./...   # against a run
 
 The registry pages in `docs/` are generated: run `go generate ./...` after changing a schema or an example under
 `examples/` (CI fails when `docs/` is out of date).
+
+## Guides
+
+Getting started and token creation, IAM permissions per resource, allocating with `prefix_length`, importing an existing
+hierarchy, conflicts and deletion protection, and upgrading are in `templates/guides/` and published as registry guides
+(generated into `docs/guides/`).
