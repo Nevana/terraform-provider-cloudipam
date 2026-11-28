@@ -6,13 +6,15 @@ import (
 	"net/netip"
 	"strconv"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -34,6 +36,8 @@ type field struct {
 	required bool
 	replace  bool // a change forces a new resource
 	input    bool // only sent on create, never returned (prefix_length)
+	empty    bool // optional; unset means "" or an empty map, so removing it clears the server value
+	nullable bool // optional; unset means null, so removing it sends JSON null
 }
 
 // spec describes one resource; all five share genericResource.
@@ -47,13 +51,13 @@ type spec struct {
 }
 
 var common = []field{
-	{name: "description", kind: kString},
-	{name: "labels", kind: kLabels},
+	{name: "description", kind: kString, empty: true},
+	{name: "labels", kind: kLabels, empty: true},
 }
 
 var specs = []spec{
 	{typeName: "org", itemPath: "/v1/orgs/%s", createPath: "/v1/orgs", recursive: true, fields: append([]field{
-		{name: "name", kind: kString, required: true}, {name: "display_name", kind: kString},
+		{name: "name", kind: kString, required: true}, {name: "display_name", kind: kString, empty: true},
 		{name: "hyperscaler", kind: kString, required: true}, {name: "deletion_protection", kind: kBool},
 	}, common...)},
 	{typeName: "block", parent: "org_id", createPath: "/v1/orgs/%s/blocks", itemPath: "/v1/blocks/%s",
@@ -71,7 +75,7 @@ var specs = []spec{
 		fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "subnet_type", kind: kString, required: true},
 			{name: "cidr", kind: kString}, {name: "prefix_length", kind: kInt, replace: true, input: true},
-			{name: "region", kind: kString}, {name: "cloud_ref", kind: kString},
+			{name: "region", kind: kString, nullable: true}, {name: "cloud_ref", kind: kString, nullable: true},
 		}, common...)},
 	{typeName: "secondary_range", parent: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
 		itemPath: "/v1/secondary-ranges/%s", fields: append([]field{
@@ -150,11 +154,15 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 	for _, f := range r.spec.fields {
 		switch f.kind {
 		case kString:
-			a := schema.StringAttribute{Description: fieldDocs[f.name], Required: f.required, Optional: !f.required, Computed: !f.required && !f.input}
+			a := schema.StringAttribute{Description: fieldDocs[f.name], Required: f.required, Optional: !f.required,
+				Computed: !f.required && !f.input && !f.nullable}
+			if f.empty {
+				a.Default = stringdefault.StaticString("")
+			}
 			if f.replace {
 				a.PlanModifiers = append(a.PlanModifiers, stringplanmodifier.RequiresReplace())
 			}
-			if a.Computed {
+			if a.Computed && !f.empty {
 				a.PlanModifiers = append(a.PlanModifiers, stringplanmodifier.UseStateForUnknown())
 			}
 			attrs[f.name] = a
@@ -171,7 +179,7 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
 		case kLabels:
 			attrs[f.name] = schema.MapAttribute{Description: fieldDocs[f.name], ElementType: types.StringType, Optional: true, Computed: true,
-				PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}}
+				Default: mapdefault.StaticValue(types.MapValueMust(types.StringType, map[string]attr.Value{}))}
 		}
 	}
 	return schema.Schema{Version: r.schemaVersion(), Attributes: attrs, Description: typeDocs[r.spec.typeName]}
@@ -184,6 +192,14 @@ func (r *genericResource) body(ctx context.Context, plan, state getFunc) (map[st
 		pv, err := readField(ctx, plan, f)
 		if err != nil {
 			return nil, err
+		}
+		if pv.IsNull() && f.nullable && state != nil {
+			if sv, err := readField(ctx, state, f); err != nil {
+				return nil, err
+			} else if !sv.IsNull() {
+				out[f.name] = nil // removed from the configuration: clear it on the server
+			}
+			continue
 		}
 		if pv.IsNull() || pv.IsUnknown() {
 			continue
