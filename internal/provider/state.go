@@ -23,6 +23,9 @@ func readField(ctx context.Context, get getFunc, f field) (attr.Value, error) {
 	case kLabels:
 		var t types.Map
 		d, v = get(ctx, path.Root(f.name), &t), t
+	case kInt:
+		var t types.Int64
+		d, v = get(ctx, path.Root(f.name), &t), t
 	default:
 		var t types.String
 		d, v = get(ctx, path.Root(f.name), &t), t
@@ -52,7 +55,7 @@ func (r *genericResource) save(ctx context.Context, obj map[string]any, prior ge
 	}
 	for _, f := range r.spec.fields {
 		if f.input {
-			var v types.String
+			var v types.Int64
 			diags.Append(prior(ctx, path.Root(f.name), &v)...)
 			set(f.name, v)
 			continue

@@ -3,15 +3,18 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 type kind int
@@ -20,6 +23,7 @@ const (
 	kString kind = iota
 	kBool
 	kLabels
+	kInt
 )
 
 // field is one attribute that maps 1:1 to a JSON property.
@@ -59,13 +63,13 @@ var specs = []spec{
 	{typeName: "stage", parent: "block_id", createPath: "/v1/blocks/%s/stages", itemPath: "/v1/stages/%s",
 		recursive: true, fields: append([]field{
 			{name: "name", kind: kString}, {name: "stage_type", kind: kString, required: true},
-			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kString, replace: true, input: true},
+			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kInt, replace: true, input: true},
 			{name: "deletion_protection", kind: kBool},
 		}, common...)},
 	{typeName: "subnetwork", parent: "stage_id", createPath: "/v1/stages/%s/subnetworks", itemPath: "/v1/subnetworks/%s",
 		fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "subnet_type", kind: kString, required: true},
-			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kString, replace: true, input: true},
+			{name: "cidr", kind: kString, replace: true}, {name: "prefix_length", kind: kInt, replace: true, input: true},
 			{name: "region", kind: kString}, {name: "cloud_ref", kind: kString},
 		}, common...)},
 	{typeName: "secondary_range", parent: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
@@ -91,6 +95,21 @@ func (r *genericResource) Configure(_ context.Context, req resource.ConfigureReq
 }
 
 func (r *genericResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = r.schema(false)
+}
+
+// schemaVersion is 1 for resources with prefix_length, which was a string in version 0.
+func (r *genericResource) schemaVersion() int64 {
+	for _, f := range r.spec.fields {
+		if f.kind == kInt {
+			return 1
+		}
+	}
+	return 0
+}
+
+// schema builds the schema; legacy gives the version 0 shape (prefix_length as string) for the state upgrader.
+func (r *genericResource) schema(legacy bool) schema.Schema {
 	attrs := map[string]schema.Attribute{
 		"id": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"revision": schema.Int64Attribute{
@@ -114,6 +133,13 @@ func (r *genericResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				a.PlanModifiers = append(a.PlanModifiers, stringplanmodifier.UseStateForUnknown())
 			}
 			attrs[f.name] = a
+		case kInt:
+			if legacy {
+				attrs[f.name] = schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
+				continue
+			}
+			attrs[f.name] = schema.Int64Attribute{Optional: true, Description: "Prefix length to allocate; mutually exclusive with cidr. Not returned by the server.",
+				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()}}
 		case kBool:
 			attrs[f.name] = schema.BoolAttribute{Optional: true, Computed: true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
@@ -122,7 +148,7 @@ func (r *genericResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}}
 		}
 	}
-	resp.Schema = schema.Schema{Attributes: attrs, Description: "A cloud-ipam " + r.spec.typeName + "."}
+	return schema.Schema{Version: r.schemaVersion(), Attributes: attrs, Description: "A cloud-ipam " + r.spec.typeName + "."}
 }
 
 // body builds the JSON for create (all known values) or update (changed values only, against state).
@@ -256,4 +282,35 @@ func (r *genericResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 func (r *genericResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+}
+
+// UpgradeState converts prefix_length from the version 0 string to a number.
+func (r *genericResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
+	if r.schemaVersion() == 0 {
+		return nil
+	}
+	prior := r.schema(true)
+	return map[int64]resource.StateUpgrader{0: {PriorSchema: &prior, StateUpgrader: func(_ context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+		var m map[string]tftypes.Value
+		if err := req.State.Raw.As(&m); err != nil {
+			resp.Diagnostics.AddError("Upgrade failed", err.Error())
+			return
+		}
+		n := tftypes.NewValue(tftypes.Number, nil)
+		var s string
+		if m["prefix_length"].IsKnown() && !m["prefix_length"].IsNull() {
+			if err := m["prefix_length"].As(&s); err != nil {
+				resp.Diagnostics.AddError("Upgrade failed", err.Error())
+				return
+			}
+			v, err := strconv.ParseInt(s, 10, 64)
+			if err != nil {
+				resp.Diagnostics.AddError("Upgrade failed", "prefix_length must be a number: "+err.Error())
+				return
+			}
+			n = tftypes.NewValue(tftypes.Number, v)
+		}
+		m["prefix_length"] = n
+		resp.State.Raw = tftypes.NewValue(resp.State.Raw.Type(), m)
+	}}}
 }

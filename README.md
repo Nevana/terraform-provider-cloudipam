@@ -23,7 +23,7 @@ Data sources: `cloudipam_next_available` (`block_id` or `stage_id`, `prefix_leng
 optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`; `matches` holds the deepest node of each match).
 
 - Stages and subnetworks take `cidr` or `prefix_length` (not both). With `prefix_length` the server picks a
-  free prefix and `cidr` holds it. Changing either replaces the resource.
+  free prefix and `cidr` holds it. `prefix_length` is a number; state written with the old string type is upgraded. Changing either replaces the resource.
 - `cloudipam_next_available` is read on every plan. Once a resource takes the prefix it returns the next free one,
   so `cidr = data.cloudipam_next_available.x.cidr` changes on every run. Allocate with `prefix_length` instead.
 - Every update and delete sends `If-Match` with the stored `revision`. A `412` fails with
