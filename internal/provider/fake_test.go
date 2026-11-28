@@ -10,16 +10,18 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fakeIPAM is a small in-memory cloud-ipam for tests that must run without a server. It implements the generic
 // create/read/patch/delete endpoints of every spec with If-Match checks, plus next-available and lookup, and
 // records every request.
 type fakeIPAM struct {
-	mu   sync.Mutex
-	objs map[string]map[string]any
-	reqs []fakeReq
-	next int
+	delay time.Duration // answered after this long, to test timeouts
+	mu    sync.Mutex
+	objs  map[string]map[string]any
+	reqs  []fakeReq
+	next  int
 }
 
 type fakeReq struct {
@@ -44,6 +46,7 @@ func newFake(t *testing.T) *fakeIPAM {
 			route{re: regexp.MustCompile("^" + strings.ReplaceAll(s.itemPath, "%s", "([^/]+)") + "$"), spec: s})
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(f.delay)
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		var body map[string]any

@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"net/netip"
 	"strconv"
+	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -133,6 +136,29 @@ var typeDocs = map[string]string{
 type genericResource struct {
 	spec spec
 	c    *client
+	data bool // used by a data source: no timeouts attribute
+}
+
+// defaultTimeout bounds a create, update or delete unless the configuration has a timeouts block.
+const defaultTimeout = 20 * time.Minute
+
+// withTimeout applies the timeouts block (read from plan or state) to ctx. which is "create", "update" or "delete".
+func withTimeout(ctx context.Context, get getFunc, which string) (context.Context, context.CancelFunc, diag.Diagnostics) {
+	var t timeouts.Value
+	diags := get(ctx, path.Root("timeouts"), &t)
+	var d time.Duration
+	var dd diag.Diagnostics
+	switch which {
+	case "create":
+		d, dd = t.Create(ctx, defaultTimeout)
+	case "update":
+		d, dd = t.Update(ctx, defaultTimeout)
+	default:
+		d, dd = t.Delete(ctx, defaultTimeout)
+	}
+	diags.Append(dd...)
+	ctx, cancel := context.WithTimeout(ctx, d)
+	return ctx, cancel, diags
 }
 
 func (r *genericResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -209,7 +235,11 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 				Default: mapdefault.StaticValue(types.MapValueMust(types.StringType, map[string]attr.Value{}))}
 		}
 	}
-	return schema.Schema{Version: r.schemaVersion(), Attributes: attrs, Description: typeDocs[r.spec.typeName]}
+	sch := schema.Schema{Version: r.schemaVersion(), Attributes: attrs, Description: typeDocs[r.spec.typeName]}
+	if !legacy {
+		sch.Blocks = map[string]schema.Block{"timeouts": timeouts.Block(context.Background(), timeouts.Opts{Create: true, Update: true, Delete: true})}
+	}
+	return sch
 }
 
 // body builds the JSON for create (all known values) or update (changed values only, against state).
@@ -262,6 +292,11 @@ func (r *genericResource) body(ctx context.Context, plan, state getFunc) (map[st
 }
 
 func (r *genericResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	ctx, cancel, d := withTimeout(ctx, req.Plan.GetAttribute, "create")
+	defer cancel()
+	if resp.Diagnostics.Append(d...); resp.Diagnostics.HasError() {
+		return
+	}
 	body, err := r.body(ctx, req.Plan.GetAttribute, nil)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid configuration", err.Error())
@@ -297,6 +332,11 @@ func (r *genericResource) Read(ctx context.Context, req resource.ReadRequest, re
 }
 
 func (r *genericResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	ctx, cancel, d := withTimeout(ctx, req.Plan.GetAttribute, "update")
+	defer cancel()
+	if resp.Diagnostics.Append(d...); resp.Diagnostics.HasError() {
+		return
+	}
 	var id types.String
 	var rev types.Int64
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
@@ -320,6 +360,11 @@ func (r *genericResource) Update(ctx context.Context, req resource.UpdateRequest
 }
 
 func (r *genericResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	ctx, cancel, d := withTimeout(ctx, req.State.GetAttribute, "delete")
+	defer cancel()
+	if resp.Diagnostics.Append(d...); resp.Diagnostics.HasError() {
+		return
+	}
 	var id types.String
 	var rev types.Int64
 	var rec types.Bool
@@ -368,6 +413,11 @@ func (r *genericResource) UpgradeState(_ context.Context) map[int64]resource.Sta
 			n = tftypes.NewValue(tftypes.Number, v)
 		}
 		m["prefix_length"] = n
+		for name, typ := range resp.State.Raw.Type().(tftypes.Object).AttributeTypes {
+			if _, ok := m[name]; !ok { // attributes added since version 0, such as timeouts
+				m[name] = tftypes.NewValue(typ, nil)
+			}
+		}
 		resp.State.Raw = tftypes.NewValue(resp.State.Raw.Type(), m)
 	}}}
 }

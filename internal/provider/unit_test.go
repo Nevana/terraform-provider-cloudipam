@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -344,6 +345,32 @@ data "cloudipam_org" "x" {
   name       = "twin"
   depends_on = [cloudipam_org.a, cloudipam_org.b]
 }`, ExpectError: regexp.MustCompile(`2 org objects are named "twin"`)},
+		},
+	})
+}
+
+// A timeouts block is accepted and enforced: a slow server fails the create after the configured time.
+func TestUnitTimeouts(t *testing.T) {
+	f := newFake(t)
+	cfg := func(create string) string {
+		return `
+resource "cloudipam_org" "o" {
+  name        = "acme"
+  hyperscaler = "aws"
+  timeouts {
+    create = "` + create + `"
+    update = "5m"
+    delete = "5m"
+  }
+}`
+	}
+	f.delay = 400 * time.Millisecond
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg("100ms"), ExpectError: regexp.MustCompile(`(?s)Create failed.*deadline exceeded`)},
+			{PreConfig: func() { f.delay = 0 }, Config: cfg("1m"), Check: resource.TestCheckResourceAttr("cloudipam_org.o", "timeouts.create", "1m")},
+			{Config: cfg("1m") + "\n", PlanOnly: true}, // the block does not cause a diff
 		},
 	})
 }

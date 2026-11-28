@@ -33,6 +33,7 @@ optional `candidate_count`; preview only, see below) and `cloudipam_lookup` (`q`
   so `cidr = data.cloudipam_next_available.x.cidr` changes on every run. Allocate with `prefix_length` instead.
 - Every update and delete sends `If-Match` with the stored `revision`. A `412` fails with
   "changed outside Terraform, run a refresh".
+- Every resource accepts `timeouts { create, update, delete }` (default 20 minutes each).
 - Orgs, blocks and stages offer `recursive_delete` (off by default).
 - Blocks follow the server's `protect_new_blocks` setting: set `deletion_protection = false` to destroy one.
 - Import by id: `terraform import cloudipam_subnetwork.app <uuid>`. `prefix_length` and `recursive_delete`

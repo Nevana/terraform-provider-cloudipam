@@ -46,8 +46,8 @@ func TestReplacePrefix(t *testing.T) {
 	sch := r.schema(false)
 	state := func(cidr string) tfsdk.State {
 		vals := map[string]tftypes.Value{}
-		for name, a := range sch.Attributes {
-			vals[name] = tftypes.NewValue(a.GetType().TerraformType(ctx), nil)
+		for name, typ := range sch.Type().TerraformType(ctx).(tftypes.Object).AttributeTypes {
+			vals[name] = tftypes.NewValue(typ, nil)
 		}
 		vals["cidr"] = tftypes.NewValue(tftypes.String, cidr)
 		return tfsdk.State{Schema: sch, Raw: tftypes.NewValue(sch.Type().TerraformType(ctx), vals)}

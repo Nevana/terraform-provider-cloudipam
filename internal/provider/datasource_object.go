@@ -109,7 +109,7 @@ func (d *objectData) Read(ctx context.Context, req datasource.ReadRequest, resp 
 		resp.Diagnostics.AddError("Read failed", err.Error())
 		return
 	}
-	(&genericResource{spec: dataSpec(d.spec)}).save(ctx, obj, req.Config.GetAttribute, &resp.State, &resp.Diagnostics)
+	(&genericResource{spec: dataSpec(d.spec), data: true}).save(ctx, obj, req.Config.GetAttribute, &resp.State, &resp.Diagnostics)
 }
 
 // find pages through the parent's collection for an exact match on the key.

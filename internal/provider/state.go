@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -51,6 +52,11 @@ func (r *genericResource) save(ctx context.Context, obj map[string]any, prior ge
 	if r.spec.parent != "" {
 		pid, _ := obj[r.spec.parent].(string)
 		set(r.spec.parent, types.StringValue(pid))
+	}
+	if !r.data { // timeouts is configuration only: keep what the plan or state holds
+		var v timeouts.Value
+		diags.Append(prior(ctx, path.Root("timeouts"), &v)...)
+		set("timeouts", v)
 	}
 	if r.spec.recursive {
 		var v types.Bool
