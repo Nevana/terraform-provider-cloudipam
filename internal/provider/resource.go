@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -154,7 +155,7 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 	for _, f := range r.spec.fields {
 		switch f.kind {
 		case kString:
-			a := schema.StringAttribute{Description: fieldDocs[f.name], Required: f.required, Optional: !f.required,
+			a := schema.StringAttribute{Validators: stringValidators(r.spec.typeName, f.name), Description: fieldDocs[f.name], Required: f.required, Optional: !f.required,
 				Computed: !f.required && !f.input && !f.nullable}
 			if f.empty {
 				a.Default = stringdefault.StaticString("")
@@ -171,14 +172,14 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 				attrs[f.name] = schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
 				continue
 			}
-			attrs[f.name] = schema.Int64Attribute{Optional: true, Description: "Prefix length to allocate; mutually exclusive with cidr. Not returned by the server.",
+			attrs[f.name] = schema.Int64Attribute{Validators: []validator.Int64{prefixLengthCheck{}}, Optional: true, Description: "Prefix length to allocate; mutually exclusive with cidr. Not returned by the server.",
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplaceIf(replacePrefix,
 					"Replaces the resource when the prefix length differs from the one of the current cidr.", "")}}
 		case kBool:
 			attrs[f.name] = schema.BoolAttribute{Description: fieldDocs[f.name], Optional: true, Computed: true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
 		case kLabels:
-			attrs[f.name] = schema.MapAttribute{Description: fieldDocs[f.name], ElementType: types.StringType, Optional: true, Computed: true,
+			attrs[f.name] = schema.MapAttribute{Validators: []validator.Map{labelsCheck{}}, Description: fieldDocs[f.name], ElementType: types.StringType, Optional: true, Computed: true,
 				Default: mapdefault.StaticValue(types.MapValueMust(types.StringType, map[string]attr.Value{}))}
 		}
 	}
@@ -239,12 +240,6 @@ func (r *genericResource) Create(ctx context.Context, req resource.CreateRequest
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid configuration", err.Error())
 		return
-	}
-	if _, hasCIDR := body["cidr"]; hasCIDR {
-		if _, hasLen := body["prefix_length"]; hasLen {
-			resp.Diagnostics.AddError("Invalid configuration", "cidr and prefix_length are mutually exclusive.")
-			return
-		}
 	}
 	p := r.spec.createPath
 	if r.spec.parent != "" {
