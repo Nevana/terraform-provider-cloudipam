@@ -8,6 +8,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 )
 
+//go:generate go tool tfplugindocs generate --provider-name cloudipam
+
 var version = "dev"
 
 func main() {

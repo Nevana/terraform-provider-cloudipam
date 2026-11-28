@@ -80,6 +80,30 @@ var specs = []spec{
 		}, common...)},
 }
 
+// fieldDocs describes the attributes shared by the five resources.
+var fieldDocs = map[string]string{
+	"name":                "Name, unique among its siblings.",
+	"display_name":        "Human-readable name.",
+	"hyperscaler":         "Cloud provider slug the org allocates for, for example `aws`, `azure` or `gcp`. Must be enabled on the server.",
+	"description":         "Free-text description.",
+	"labels":              "Key-value labels.",
+	"deletion_protection": "Refuse deletion while true. Blocks follow the server's `protect_new_blocks` setting by default.",
+	"cidr":                "Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.",
+	"stage_type":          "Stage type slug, for example `dev` or `prod`. Must exist on the server.",
+	"subnet_type":         "Subnet type slug, for example `internal`. Must exist on the server.",
+	"region":              "Cloud region of the subnetwork.",
+	"cloud_ref":           "Identifier of the cloud network object that uses this subnetwork.",
+	"kind":                "Kind of secondary range, for example `pods` or `services`.",
+}
+
+var typeDocs = map[string]string{
+	"org":             "An organization: the top level that owns blocks.",
+	"block":           "An address block of an org.",
+	"stage":           "A stage (for example prod) carved out of a block.",
+	"subnetwork":      "A subnetwork allocated from a stage.",
+	"secondary_range": "A secondary range of a subnetwork (for example pods or services).",
+}
+
 type genericResource struct {
 	spec spec
 	c    *client
@@ -112,13 +136,13 @@ func (r *genericResource) schemaVersion() int64 {
 // schema builds the schema; legacy gives the version 0 shape (prefix_length as string) for the state upgrader.
 func (r *genericResource) schema(legacy bool) schema.Schema {
 	attrs := map[string]schema.Attribute{
-		"id": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+		"id": schema.StringAttribute{Computed: true, Description: "UUID assigned by the server; also the import ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"revision": schema.Int64Attribute{
 			Computed: true, Description: "Sent as If-Match on update and delete.",
 		},
 	}
 	if r.spec.parent != "" {
-		attrs[r.spec.parent] = schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
+		attrs[r.spec.parent] = schema.StringAttribute{Required: true, Description: "ID of the parent; changing it replaces the resource.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
 	}
 	if r.spec.recursive {
 		attrs["recursive_delete"] = schema.BoolAttribute{Optional: true, Description: "Delete children with the node. Off by default."}
@@ -126,7 +150,7 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 	for _, f := range r.spec.fields {
 		switch f.kind {
 		case kString:
-			a := schema.StringAttribute{Required: f.required, Optional: !f.required, Computed: !f.required && !f.input}
+			a := schema.StringAttribute{Description: fieldDocs[f.name], Required: f.required, Optional: !f.required, Computed: !f.required && !f.input}
 			if f.replace {
 				a.PlanModifiers = append(a.PlanModifiers, stringplanmodifier.RequiresReplace())
 			}
@@ -143,14 +167,14 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplaceIf(replacePrefix,
 					"Replaces the resource when the prefix length differs from the one of the current cidr.", "")}}
 		case kBool:
-			attrs[f.name] = schema.BoolAttribute{Optional: true, Computed: true,
+			attrs[f.name] = schema.BoolAttribute{Description: fieldDocs[f.name], Optional: true, Computed: true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
 		case kLabels:
-			attrs[f.name] = schema.MapAttribute{ElementType: types.StringType, Optional: true, Computed: true,
+			attrs[f.name] = schema.MapAttribute{Description: fieldDocs[f.name], ElementType: types.StringType, Optional: true, Computed: true,
 				PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()}}
 		}
 	}
-	return schema.Schema{Version: r.schemaVersion(), Attributes: attrs, Description: "A cloud-ipam " + r.spec.typeName + "."}
+	return schema.Schema{Version: r.schemaVersion(), Attributes: attrs, Description: typeDocs[r.spec.typeName]}
 }
 
 // body builds the JSON for create (all known values) or update (changed values only, against state).

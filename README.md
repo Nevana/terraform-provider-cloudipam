@@ -49,3 +49,6 @@ See `examples/subnet` (it allocates with `prefix_length`, the safe pattern).
 go test ./...                                   # unit tests
 TF_ACC=1 CLOUD_IPAM_URL=… CLOUD_IPAM_TOKEN=… go test ./...   # against a running cloud-ipam
 ```
+
+The registry pages in `docs/` are generated: run `go generate ./...` after changing a schema or an example under
+`examples/` (CI fails when `docs/` is out of date).

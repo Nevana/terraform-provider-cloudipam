@@ -40,11 +40,11 @@ func (d *nextAvailable) Schema(_ context.Context, _ datasource.SchemaRequest, re
 	resp.Schema = schema.Schema{Description: "Free prefixes, lowest address first. Set block_id or stage_id. " +
 		"The result changes as soon as a prefix is taken: do not feed a resource's cidr from it (the next plan would move the resource). " +
 		"Allocate with the resource's prefix_length instead; use this data source only to preview free space.", Attributes: map[string]schema.Attribute{
-		"block_id":        schema.StringAttribute{Optional: true},
-		"stage_id":        schema.StringAttribute{Optional: true},
-		"prefix_length":   schema.Int64Attribute{Required: true},
+		"block_id":        schema.StringAttribute{Optional: true, Description: "Block to search; set this or `stage_id`."},
+		"stage_id":        schema.StringAttribute{Optional: true, Description: "Stage to search; set this or `block_id`."},
+		"prefix_length":   schema.Int64Attribute{Required: true, Description: "Prefix length of the free ranges to find."},
 		"candidate_count": schema.Int64Attribute{Optional: true, Description: "Number of candidates, default 1."},
-		"candidates":      schema.ListAttribute{Computed: true, ElementType: types.StringType},
+		"candidates":      schema.ListAttribute{Computed: true, ElementType: types.StringType, Description: "Free ranges in CIDR notation, lowest address first."},
 		"cidr":            schema.StringAttribute{Computed: true, Description: "The first candidate."},
 	}}
 }
@@ -102,8 +102,8 @@ func (d *lookup) Metadata(_ context.Context, req datasource.MetadataRequest, res
 
 func (d *lookup) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{Description: "Finds the deepest node that holds an address or CIDR.", Attributes: map[string]schema.Attribute{
-		"q":       schema.StringAttribute{Required: true},
-		"matches": schema.ListAttribute{Computed: true, ElementType: matchType},
+		"q":       schema.StringAttribute{Required: true, Description: "IP address or CIDR to look up."},
+		"matches": schema.ListAttribute{Computed: true, ElementType: matchType, Description: "Deepest node per match, with `kind`, `id`, `name` and `cidr`."},
 	}}
 }
 
