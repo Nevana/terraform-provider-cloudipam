@@ -2,12 +2,12 @@
 page_title: "cloudipam_service_account_token Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    An API token of a service account. The secret is returned once, when the token is created, and is kept in the Terraform state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one. Every argument forces a new token. Needs a super admin token.
+    An API token of a service account. The secret is returned once, when the token is created, and is kept in the OpenTofu or Terraform state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one. Every argument forces a new token. Needs a super admin token.
 ---
 
 # cloudipam_service_account_token (Resource)
 
-An API token of a service account. The secret is returned once, when the token is created, and is kept in the Terraform state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one. Every argument forces a new token. Needs a super admin token.
+An API token of a service account. The secret is returned once, when the token is created, and is kept in the OpenTofu or Terraform state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one. Every argument forces a new token. Needs a super admin token.
 
 It manages a cloud-ipam [service account token](https://github.com/Nevana/cloudIPAM/blob/main/docs/how-to/automate-with-tokens.md).
 
@@ -43,7 +43,7 @@ resource "cloudipam_service_account_token" "ci" {
 
 ## Import
 
-Import with an `import` block (Terraform 1.5 and later):
+Import with an `import` block (OpenTofu and Terraform 1.5 and later):
 
 ```terraform
 import {
@@ -52,13 +52,13 @@ import {
 }
 ```
 
-The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) works too:
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
 
 ```shell
 # <service account id>/<token id>; the secret cannot be recovered, so `token` stays empty.
-terraform import cloudipam_service_account_token.example 00000000-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111
+tofu import cloudipam_service_account_token.example 00000000-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111
 ```
 
 ## Notes
 
-Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md). The secret is returned once, when Terraform creates the token, and is kept in the sensitive `token` attribute of the state; it cannot be recovered after an import. The token cannot be updated: any change replaces it.
+Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md). The secret is returned once, when OpenTofu or Terraform creates the token, and is kept in the sensitive `token` attribute of the state; it cannot be recovered after an import. The token cannot be updated: any change replaces it.

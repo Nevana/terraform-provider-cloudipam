@@ -10,11 +10,13 @@ current `cidr` (not `prefix_length`), then import each object by its id:
 {{ tffile "examples/guides/existing.tf" }}
 
 ```sh
-terraform import cloudipam_org.acme        <org id>
-terraform import cloudipam_block.main      <block id>
-terraform import cloudipam_stage.prod      <stage id>
-terraform import cloudipam_subnetwork.app  <subnetwork id>
+tofu import cloudipam_org.acme        <org id>
+tofu import cloudipam_block.main      <block id>
+tofu import cloudipam_stage.prod      <stage id>
+tofu import cloudipam_subnetwork.app  <subnetwork id>
 ```
+
+Terraform: use `terraform import` with the same arguments.
 
 Instead of an id you can use the names, from the org down to the object: `acme/main/prod/app` for a subnetwork,
 `acme/main/prod` for a stage, `acme` for an org. The provider resolves each name through the list endpoints and fails
@@ -22,7 +24,7 @@ when a name matches nothing or more than one object. Terraform 1.12 and newer al
 identity (`identity = { id = "<id>" }`); the identity is the id.
 
 Ids are the UUIDs shown in the UI and returned by the API. Catalog entries (`cloudipam_hyperscaler`,
-`cloudipam_stage_type`, `cloudipam_subnet_type`) are imported by slug. After the last import `terraform plan` shows no
+`cloudipam_stage_type`, `cloudipam_subnet_type`) are imported by slug. After the last import `tofu plan` (Terraform: `terraform plan`) shows no
 changes, except for stages and subnetworks configured with `prefix_length`: the server does not store it, so the plan
 shows an in-place update that only records it in state (no request is sent and nothing is replaced). Use `cidr` in the
 configuration to avoid even that. `recursive_delete` and `prefix_length` are provider-side settings the server does not store; they stay empty

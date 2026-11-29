@@ -3,7 +3,7 @@
 [![ci](https://github.com/Nevana/terraform-provider-cloud-ipam/actions/workflows/ci.yml/badge.svg)](https://github.com/Nevana/terraform-provider-cloud-ipam/actions/workflows/ci.yml)
 [![license](https://img.shields.io/github/license/Nevana/terraform-provider-cloud-ipam)](LICENSE)
 
-Terraform and OpenTofu provider for [cloud-ipam](https://github.com/Nevana/cloudIPAM). It manages the address hierarchy
+OpenTofu and Terraform provider for [cloud-ipam](https://github.com/Nevana/cloudIPAM). It manages the address hierarchy
 (orgs, blocks, stages, subnetworks), the catalog and IAM objects as code, and lets the server pick free ranges.
 
 ```hcl

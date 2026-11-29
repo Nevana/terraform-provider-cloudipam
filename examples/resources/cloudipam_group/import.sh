@@ -1,1 +1,1 @@
-terraform import cloudipam_group.example 00000000-0000-0000-0000-000000000000
+tofu import cloudipam_group.example 00000000-0000-0000-0000-000000000000

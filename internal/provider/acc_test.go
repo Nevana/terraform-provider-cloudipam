@@ -264,7 +264,7 @@ func TestAccRevisionConflict(t *testing.T) {
 		ProtoV6ProviderFactories: factories,
 		Steps: []resource.TestStep{
 			{Config: cfg("one"), Check: func(s *terraform.State) error { id = subnetworkID(s); return nil }},
-			{Config: cfg("two"), ExpectError: regexp.MustCompile(`(?s)changed outside Terraform`),
+			{Config: cfg("two"), ExpectError: regexp.MustCompile(`(?s)changed outside OpenTofu/Terraform`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{changeBeforeApply{func() {
 					_, err := outOfBand().do(context.Background(), "PATCH", "/v1/subnetworks/"+id,
 						map[string]any{"description": "by someone else"}, revision(t, id))

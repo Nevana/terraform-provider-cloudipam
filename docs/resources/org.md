@@ -53,7 +53,7 @@ Optional:
 
 ## Import
 
-Import with an `import` block (Terraform 1.5 and later):
+Import with an `import` block (OpenTofu and Terraform 1.5 and later):
 
 ```terraform
 import {
@@ -62,16 +62,16 @@ import {
 }
 ```
 
-The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) works too:
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
 
 ```shell
-# Import by the UUID the server assigned.
-terraform import cloudipam_org.example 00000000-0000-0000-0000-000000000000
+# Import by the UUID the server assigned. With Terraform, run terraform instead of tofu.
+tofu import cloudipam_org.example 00000000-0000-0000-0000-000000000000
 
 # Or by name path.
-terraform import cloudipam_org.example acme
+tofu import cloudipam_org.example acme
 ```
 
 ## Notes
 
-Updates and deletes send `If-Match` with the stored `revision`; a change made outside Terraform fails with "changed outside Terraform, run a refresh". The token needs the matching `ipam.*` permission on the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Set `recursive_delete = true` to delete the org together with its children.
+Updates and deletes send `If-Match` with the stored `revision`; a change made outside OpenTofu or Terraform fails with "changed outside OpenTofu/Terraform, run a refresh". The token needs the matching `ipam.*` permission on the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Set `recursive_delete = true` to delete the org together with its children.

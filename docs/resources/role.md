@@ -40,7 +40,7 @@ resource "cloudipam_role" "reader" {
 
 ## Import
 
-Import with an `import` block (Terraform 1.5 and later):
+Import with an `import` block (OpenTofu and Terraform 1.5 and later):
 
 ```terraform
 import {
@@ -49,11 +49,11 @@ import {
 }
 ```
 
-The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) works too:
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
 
 ```shell
 # Import by role id, `custom.<name>` or the name.
-terraform import cloudipam_role.example net-reader
+tofu import cloudipam_role.example net-reader
 ```
 
 ## Notes

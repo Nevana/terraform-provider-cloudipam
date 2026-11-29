@@ -1,2 +1,2 @@
 # Catalog entries are imported by slug.
-terraform import cloudipam_hyperscaler.example onprem
+tofu import cloudipam_hyperscaler.example onprem

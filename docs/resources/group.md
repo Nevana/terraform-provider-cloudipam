@@ -40,7 +40,7 @@ resource "cloudipam_group" "network" {
 
 ## Import
 
-Import with an `import` block (Terraform 1.5 and later):
+Import with an `import` block (OpenTofu and Terraform 1.5 and later):
 
 ```terraform
 import {
@@ -49,10 +49,10 @@ import {
 }
 ```
 
-The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) works too:
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
 
 ```shell
-terraform import cloudipam_group.example 00000000-0000-0000-0000-000000000000
+tofu import cloudipam_group.example 00000000-0000-0000-0000-000000000000
 ```
 
 ## Notes

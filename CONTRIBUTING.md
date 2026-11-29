@@ -5,14 +5,14 @@ a new one first for anything bigger than a fix.
 
 ## Set up
 
-You need Go (see `go.mod`), a Terraform or OpenTofu binary (the test framework downloads one if none is installed) and
+You need Go (see `go.mod`), an OpenTofu or Terraform binary (the test framework downloads one if none is installed) and
 `golangci-lint`.
 
 ```sh
 make check     # lint, govulncheck, unit tests, docs up to date
 make testacc   # acceptance tests against a running cloud-ipam (TF_ACC=1, CLOUD_IPAM_URL, CLOUD_IPAM_TOKEN)
 make docs      # regenerate docs/ after changing a schema, an example or a template
-make lint-docs # terraform fmt -check on examples/ and markdownlint on the hand-written Markdown
+make lint-docs # tofu fmt -check on examples/ and markdownlint on the hand-written Markdown
 ```
 
 Unit tests run against an in-memory fake server (`internal/provider/fake_test.go`). Anything that depends on how the

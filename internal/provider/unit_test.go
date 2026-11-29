@@ -164,7 +164,7 @@ func TestUnitStale(t *testing.T) {
 				id = s.RootModule().Resources["cloudipam_org.o"].Primary.ID
 				return nil
 			}},
-			{Config: unitConfig(1, "o", "two"), ExpectError: regexp.MustCompile(`(?s)changed outside Terraform, run a refresh`),
+			{Config: unitConfig(1, "o", "two"), ExpectError: regexp.MustCompile(`(?s)changed outside OpenTofu/Terraform, run`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{beforeApply(func() { f.touch(id) })}}},
 			{RefreshState: true, ExpectNonEmptyPlan: true}, // the destroy at the end needs the current revision
 		},

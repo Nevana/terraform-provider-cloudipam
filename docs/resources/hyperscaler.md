@@ -57,7 +57,7 @@ Optional:
 
 ## Import
 
-Import with an `import` block (Terraform 1.5 and later):
+Import with an `import` block (OpenTofu and Terraform 1.5 and later):
 
 ```terraform
 import {
@@ -66,11 +66,11 @@ import {
 }
 ```
 
-The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) works too:
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
 
 ```shell
 # Catalog entries are imported by slug.
-terraform import cloudipam_hyperscaler.example onprem
+tofu import cloudipam_hyperscaler.example onprem
 ```
 
 ## Notes

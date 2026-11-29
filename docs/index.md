@@ -32,8 +32,8 @@ Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_
 | Component | Version |
 | --- | --- |
 | cloud-ipam server | 0.1.0 or newer; checked when the provider is configured |
-| Terraform | 1.8 and newer; resource identity import needs 1.12 |
 | OpenTofu | 1.6 and newer |
+| Terraform | 1.8 and newer; resource identity import needs 1.12 |
 
 ## Debugging
 

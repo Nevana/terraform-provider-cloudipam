@@ -398,7 +398,7 @@ func (r *tokenResource) Metadata(_ context.Context, req resource.MetadataRequest
 
 func (r *tokenResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{Description: "An API token of a service account. The secret is returned once, when the token is created, and is kept " +
-		"in the Terraform state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next " +
+		"in the OpenTofu or Terraform state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next " +
 		"apply creates a new one. Every argument forces a new token. Needs a super admin token.", Attributes: map[string]schema.Attribute{
 		"id":                 schema.StringAttribute{Computed: true, PlanModifiers: idPlan, Description: "Token id."},
 		"service_account_id": schema.StringAttribute{Required: true, PlanModifiers: replace, Description: "The service account that owns the token."},

@@ -33,8 +33,8 @@ func newClient(url, token, userAgent string, tr http.RoundTripper) *client {
 // errNotFound marks a 404 so Read can drop the resource from state.
 var errNotFound = errors.New("not found")
 
-// errStale marks a 412: the object changed since Terraform last read it.
-var errStale = errors.New("changed outside Terraform, run a refresh (terraform apply -refresh-only) and plan again")
+// errStale marks a 412: the object changed since OpenTofu or Terraform last read it.
+var errStale = errors.New("changed outside OpenTofu/Terraform, run `tofu apply -refresh-only` (or `terraform apply -refresh-only`) and plan again")
 
 // do sends a JSON request and retries transient failures. ifMatch > 0 adds If-Match: "<revision>".
 // It returns the decoded object (nil for 204).

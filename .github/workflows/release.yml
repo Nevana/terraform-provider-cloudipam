@@ -1,6 +1,6 @@
 name: release
 
-# A vMAJOR.MINOR.PATCH tag builds, signs and publishes the provider (Terraform and OpenTofu registries).
+# A vMAJOR.MINOR.PATCH tag builds, signs and publishes the provider (OpenTofu and Terraform registries).
 # Needs the secrets GPG_PRIVATE_KEY, PASSPHRASE; not run yet.
 on:
   push:

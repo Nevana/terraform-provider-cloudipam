@@ -19,7 +19,7 @@ body:
   - type: textarea
     id: config
     attributes:
-      label: Terraform configuration
+      label: OpenTofu or Terraform configuration
       description: A minimal configuration that shows the problem. Remove secrets first.
       render: hcl
     validations:
@@ -34,8 +34,8 @@ body:
   - type: input
     id: tool
     attributes:
-      label: Terraform or OpenTofu version
-      description: Output of `terraform version` or `tofu version`.
+      label: OpenTofu or Terraform version
+      description: Output of `tofu version` or `terraform version`.
     validations:
       required: true
   - type: input
