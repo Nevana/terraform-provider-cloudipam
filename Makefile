@@ -1,4 +1,4 @@
-.PHONY: help test testacc docs lint vuln check
+.PHONY: help test testacc docs lint-docs lint vuln check
 
 help: ## Show this list
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-8s %s\n", $$1, $$2}'
@@ -15,12 +15,16 @@ sweep: ## Delete acceptance-test orgs (name prefix tfacc-) left by aborted runs;
 docs: ## Regenerate docs/ from the schemas, examples/ and templates/
 	go generate ./...
 
+lint-docs: ## Format of the examples and style of the hand-written Markdown
+	terraform fmt -check -recursive examples
+	markdownlint-cli2 README.md CONTRIBUTING.md CHANGELOG.md SECURITY.md
+
 lint: ## golangci-lint
 	golangci-lint run ./...
 
 vuln: ## Known vulnerabilities in the dependencies
 	go tool govulncheck ./...
 
-check: lint vuln test ## Everything that does not need a server
+check: lint lint-docs vuln test ## Everything that does not need a server
 	go vet ./...
 	go generate ./... && git diff --exit-code -- docs

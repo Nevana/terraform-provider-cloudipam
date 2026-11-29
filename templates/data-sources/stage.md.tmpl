@@ -1,0 +1,22 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Hierarchy"
+description: |-
+  {{.Description | plainmarkdown | trimspace | prefixlines "  "}}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{.Description | trimspace}}
+
+Reads the cloud-ipam [stage](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+
+## Example Usage
+
+{{tffile .ExampleFile}}
+
+{{.SchemaMarkdown | trimspace}}
+
+## Notes
+
+The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.

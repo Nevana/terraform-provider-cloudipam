@@ -116,6 +116,23 @@ jobs:
       - run: make docs
       - run: git diff --exit-code -- docs
       - run: go tool tfplugindocs validate --provider-name cloudipam
+  docs-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive examples
+      - uses: DavidAnson/markdownlint-cli2-action@v20
+        with:
+          globs: |
+            README.md
+            CONTRIBUTING.md
+            CHANGELOG.md
+            SECURITY.md
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --scheme https README.md CONTRIBUTING.md CHANGELOG.md docs
+          fail: true
   snapshot:
     # Dry-run of the release build; signing and publishing need secrets and are skipped.
     runs-on: ubuntu-latest

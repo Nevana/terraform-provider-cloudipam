@@ -1,0 +1,22 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Allocation"
+description: |-
+  {{.Description | plainmarkdown | trimspace | prefixlines "  "}}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{.Description | trimspace}}
+
+Server concept: [allocation](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#allocation).
+
+## Example Usage
+
+{{tffile .ExampleFile}}
+
+{{.SchemaMarkdown | trimspace}}
+
+## Notes
+
+`matches` holds the deepest node of each match, and is empty when nothing matches.

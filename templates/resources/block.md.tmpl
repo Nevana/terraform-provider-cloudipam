@@ -1,0 +1,39 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Hierarchy"
+description: |-
+  {{.Description | plainmarkdown | trimspace | prefixlines "  "}}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{.Description | trimspace}}
+
+It manages a cloud-ipam [block](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+
+## Example Usage
+
+{{tffile .ExampleFile}}
+
+{{.SchemaMarkdown | trimspace}}
+{{- if .HasImport}}
+
+## Import
+
+Import with an `import` block (Terraform 1.5 and later):
+
+```terraform
+import {
+  to = cloudipam_block.example
+  id = "<id>"
+}
+```
+
+The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) works too:
+
+{{codefile "shell" .ImportFile}}
+{{- end}}
+
+## Notes
+
+Updates and deletes send `If-Match` with the stored `revision`; a change made outside Terraform fails with "changed outside Terraform, run a refresh". The token needs the matching `ipam.*` permission on the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). The server's `protect_new_blocks` setting turns `deletion_protection` on for new blocks; set it to `false` and apply before you destroy the block. See [conflicts and deletion protection](../guides/conflicts-and-deletion-protection). Set `recursive_delete = true` to delete the block together with its stages.

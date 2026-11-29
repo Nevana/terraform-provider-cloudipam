@@ -1,0 +1,22 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Allocation"
+description: |-
+  {{.Description | plainmarkdown | trimspace | prefixlines "  "}}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{.Description | trimspace}}
+
+Nothing is reserved; see the server concept [allocation](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#allocation).
+
+## Example Usage
+
+{{tffile .ExampleFile}}
+
+{{.SchemaMarkdown | trimspace}}
+
+## Notes
+
+The data source is read on every plan. After a resource takes the prefix it returns the next free one, so `cidr = data.cloudipam_next_available.x.cidr` changes on every run. Allocate with `prefix_length` on the resource instead.
