@@ -20,9 +20,8 @@ resource "cloudipam_subnetwork" "app" {
 }
 ```
 
-Resources, data sources, guides and supported versions are in the
-[`docs/`](docs/index.md) (also shown on the OpenTofu and Terraform registries once the first release is published). A complete working
-configuration is in [`examples/subnet`](examples/subnet/main.tf).
+Resources, data sources, guides and supported versions are in [`docs/`](docs/index.md); the OpenTofu
+and Terraform registries show them too once the first release is published. A complete working configuration is in [`examples/subnet`](examples/subnet/main.tf).
 
 ## Contributing
 
