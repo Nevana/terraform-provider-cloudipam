@@ -1,13 +1,14 @@
 name: release
 
-# A vMAJOR.MINOR.PATCH tag builds, signs and publishes the provider (OpenTofu and Terraform registries).
-# Needs the secrets GPG_PRIVATE_KEY, PASSPHRASE; not run yet.
+# A vMAJOR.MINOR.PATCH tag builds, signs and publishes the provider: a GitHub release for the OpenTofu and Terraform
+# registries, and the same zips on ghcr.io for OpenTofu's oci_mirror. Needs GPG_PRIVATE_KEY, PASSPHRASE; not run yet.
 on:
   push:
     tags: ['v*.*.*']
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   goreleaser:
@@ -30,3 +31,26 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+        with:
+          version: 1.4.0
+      # Layout from https://opentofu.org/docs/cli/oci_registries/provider-mirror/: one manifest per platform, one index per version.
+      - name: push to ghcr.io
+        working-directory: dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ghcr.io/nevana/terraform-provider-cloudipam
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          prefix="terraform-provider-cloud-ipam_${version}_"
+          oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+          platforms=()
+          for zip in "$prefix"*.zip; do
+            platform="${zip#"$prefix"}" && platform="${platform%.zip}"
+            oras push --artifact-type application/vnd.opentofu.provider-target --artifact-platform "${platform/_//}" \
+              --oci-layout "layout:$platform" "${zip}:archive/zip"
+            platforms+=("$platform")
+          done
+          oras manifest index create --artifact-type application/vnd.opentofu.provider --oci-layout "layout:$version" "${platforms[@]}"
+          oras cp --from-oci-layout "layout:$version" "$REPO:$version"

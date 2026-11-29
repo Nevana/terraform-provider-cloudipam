@@ -16,6 +16,34 @@ enforces overlap and containment.
 
 {{tffile .ExampleFile}}
 
+## Installation
+
+`tofu init` and `terraform init` install `nevana/cloudipam` from the OpenTofu or Terraform registry.
+
+OpenTofu 1.10 and newer can also install it from the OCI registry `ghcr.io/nevana/terraform-provider-cloudipam`, for
+example when only a container registry is reachable. Add this to the CLI configuration (`~/.tofurc`, on Windows
+`%APPDATA%\tofu.rc`):
+
+```hcl
+provider_installation {
+  oci_mirror {
+    repository_template = "ghcr.io/nevana/terraform-provider-cloudipam"
+    include             = ["registry.opentofu.org/nevana/cloudipam"]
+  }
+  direct {
+    exclude = ["registry.opentofu.org/nevana/cloudipam"]
+  }
+}
+```
+
+The `direct` block keeps all other providers on the registry; without it OpenTofu installs nothing else. Then run
+`tofu init` again in each configuration. The OCI artifact holds the same zip as the registry release, so an existing
+`.terraform.lock.hcl` stays valid. To serve it from your own registry, copy a version with
+`oras cp ghcr.io/nevana/terraform-provider-cloudipam:<version> <your registry>/<repository>:<version>` and point
+`repository_template` there; OpenTofu signs in with the credentials of `docker login` or `oras login`.
+
+Terraform cannot install providers from OCI registries; it uses the registry only.
+
 ## Authentication
 
 Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_IPAM_TOKEN`. The token is an API token
@@ -27,7 +55,7 @@ Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_
 | Component | Version |
 | --- | --- |
 | cloud-ipam server | 0.1.0 or newer; checked when the provider is configured |
-| OpenTofu | 1.6 and newer |
+| OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10 |
 | Terraform | 1.8 and newer; resource identity import needs 1.12 |
 
 ## Debugging
