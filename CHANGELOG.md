@@ -12,7 +12,8 @@ BREAKING CHANGES:
 
 FEATURES:
 
-* **New Resources:** `cloudipam_hyperscaler`, `cloudipam_stage_type` and `cloudipam_subnet_type`.
+* **New Resources:** `cloudipam_hyperscaler`, `cloudipam_stage_type`, `cloudipam_subnet_type`,
+  `cloudipam_identity_provider` and `cloudipam_settings`.
 * **New Data Sources:** `cloudipam_org`, `cloudipam_block`, `cloudipam_stage`, `cloudipam_subnetwork`,
   `cloudipam_hyperscaler`, `cloudipam_stage_type` and `cloudipam_subnet_type`.
 * Releases are also published to `ghcr.io/nevana/terraform-provider-cloudipam` for OpenTofu's `oci_mirror`.

@@ -62,6 +62,9 @@ func newFake(t *testing.T) *fakeIPAM {
 			}
 		}
 		switch p := r.URL.Path; {
+		case p == "/v1/settings":
+			f.settings(r, body, reply)
+			return
 		case strings.HasPrefix(p, "/v1/iam/"):
 			f.iam(r, body, reply)
 			return
@@ -226,7 +229,7 @@ func (f *fakeIPAM) requests(method, prefix string) []fakeReq {
 // Objects live in f.objs under "role:<name>", "group:<id>", "sa:<id>" and "token:<id>".
 func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any)) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/iam/"), "/") // roles | roles/custom.x | service-accounts/<id>/tokens/<tid>
-	kind := map[string]string{"roles": "role", "groups": "group", "service-accounts": "sa"}[parts[0]]
+	kind := map[string]string{"roles": "role", "groups": "group", "service-accounts": "sa", "identity-providers": "idp"}[parts[0]]
 	if kind == "" {
 		reply(404, nil)
 		return
@@ -276,6 +279,10 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 			o["members"] = groupMembers(body["members"], nil)
 		case "sa":
 			o["id"], o["disabled"] = key, false
+		case "idp":
+			key = fmt.Sprint(body["id"])
+			o["redirect_uri"], o["secret_configured"] = "https://ipam.test/auth/"+key, true
+			o["allowed_domains"] = orEmpty(body["allowed_domains"])
 		}
 		f.objs[kind+":"+key] = o
 		reply(201, o)
@@ -290,7 +297,7 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 		case "GET":
 			reply(200, o)
 		case "PATCH":
-			if kind == "sa" && r.Header.Get("If-Match") != fmt.Sprintf(`"%d"`, int(o["revision"].(float64))) {
+			if (kind == "sa" || kind == "idp") && r.Header.Get("If-Match") != fmt.Sprintf(`"%d"`, int(o["revision"].(float64))) {
 				reply(412, nil)
 				return
 			}
@@ -319,4 +326,31 @@ func groupMembers(manual, _ any) []any {
 		out = append(out, map[string]any{"user_id": id, "source": "manual"})
 	}
 	return out
+}
+
+func orEmpty(v any) any {
+	if v == nil {
+		return []any{}
+	}
+	return v
+}
+
+// settings serves the single settings object; PATCH needs the current revision as If-Match.
+func (f *fakeIPAM) settings(r *http.Request, body map[string]any, reply func(int, any)) {
+	o := f.objs["settings"]
+	if o == nil {
+		o = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "protect_new_blocks": true, "elastic_index": "cloud-ipam-audit"}
+		f.objs["settings"] = o
+	}
+	if r.Method == "PATCH" {
+		if r.Header.Get("If-Match") != fmt.Sprintf(`"%d"`, int(o["revision"].(float64))) {
+			reply(412, nil)
+			return
+		}
+		for k, v := range body {
+			o[k] = v
+		}
+		o["revision"] = o["revision"].(float64) + 1
+	}
+	reply(200, o)
 }

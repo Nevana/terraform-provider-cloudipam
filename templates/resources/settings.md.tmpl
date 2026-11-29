@@ -1,0 +1,39 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "IAM"
+description: |-
+  {{.Description | plainmarkdown | trimspace | prefixlines "  "}}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{.Description | trimspace}}
+
+It manages the global settings of cloud-ipam. There is one settings object, so declare this resource once.
+
+## Example Usage
+
+{{tffile .ExampleFile}}
+
+{{.SchemaMarkdown | trimspace}}
+{{- if .HasImport}}
+
+## Import
+
+Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+
+```terraform
+import {
+  to = cloudipam_settings.example
+  id = "<id>"
+}
+```
+
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+
+{{codefile "shell" .ImportFile}}
+{{- end}}
+
+## Notes
+
+Needs an admin token. A setting you leave out keeps the server's value, and destroying the resource only removes it from the state. Settings fixed by the deployment cannot be changed. Webhooks are not managed by this resource. See [IAM permissions](../guides/iam-permissions).

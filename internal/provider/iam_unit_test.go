@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"regexp"
 	"testing"
@@ -96,5 +97,43 @@ func TestTokenSecretIsSensitive(t *testing.T) {
 	(&tokenResource{}).Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
 	if !resp.Schema.Attributes["token"].IsSensitive() {
 		t.Fatal("token must be sensitive")
+	}
+}
+
+func TestUnitIdentityProviderAndSettings(t *testing.T) {
+	f := newFake(t)
+	cfg := func(name string, days int) string {
+		return `
+resource "cloudipam_identity_provider" "g" {
+  id                = "google"
+  kind              = "google"
+  display_name      = "` + name + `"
+  client_id         = "1234.apps.googleusercontent.com"
+  client_secret_env = "IPAM_OIDC_GOOGLE_SECRET"
+  allowed_domains   = ["acme.com"]
+}
+resource "cloudipam_settings" "s" {
+  audit_retention_days = ` + fmt.Sprint(days) + `
+}`
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: cfg("Google", 30), Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr("cloudipam_identity_provider.g", "enabled", "true"),
+				resource.TestCheckResourceAttr("cloudipam_identity_provider.g", "redirect_uri", "https://ipam.test/auth/google"),
+				resource.TestCheckResourceAttr("cloudipam_settings.s", "audit_retention_days", "30"),
+				resource.TestCheckResourceAttr("cloudipam_settings.s", "protect_new_blocks", "true"), // left out: the server's value
+			)},
+			{Config: cfg("Google Workspace", 60), Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr("cloudipam_identity_provider.g", "display_name", "Google Workspace"),
+				resource.TestCheckResourceAttr("cloudipam_settings.s", "audit_retention_days", "60"),
+			)},
+			{ResourceName: "cloudipam_identity_provider.g", ImportState: true, ImportStateId: "google", ImportStateVerify: true},
+			{ResourceName: "cloudipam_settings.s", ImportState: true, ImportStateId: "settings", ImportStateVerify: true},
+		},
+	})
+	if p := f.requests("PATCH", "/v1/iam/identity-providers/google"); len(p) != 1 || p[0].IfMatch != `"1"` {
+		t.Errorf("identity provider PATCH = %+v", p)
 	}
 }
