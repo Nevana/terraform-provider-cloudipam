@@ -21,7 +21,8 @@ resource "cloudipam_subnetwork" "app" {
 ```
 
 Resources, data sources, guides and supported versions are in the
-[Registry documentation](https://registry.terraform.io/providers/nevana/cloudipam/latest/docs). A complete working
+[OpenTofu Registry documentation](https://search.opentofu.org/provider/nevana/cloudipam/latest) or the
+[Terraform Registry documentation](https://registry.terraform.io/providers/nevana/cloudipam/latest/docs). A complete working
 configuration is in [`examples/subnet`](examples/subnet/main.tf).
 
 ## Contributing

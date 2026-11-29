@@ -5,8 +5,8 @@ a new one first for anything bigger than a fix.
 
 ## Set up
 
-You need Go (see `go.mod`), an OpenTofu or Terraform binary (the test framework downloads one if none is installed) and
-`golangci-lint`.
+You need Go (see `go.mod`), an OpenTofu or Terraform binary (tests run on `tofu`; `make test-terraform` uses
+Terraform) and `golangci-lint`.
 
 ```sh
 make check     # lint, govulncheck, unit tests, docs up to date
@@ -37,7 +37,7 @@ Every resource and data source needs a page template with a `subcategory`, an ex
 default, the allowed values and whether a change replaces the resource. Follow the
 [Google developer documentation style guide](https://developers.google.com/style): sentence-case headings, the terms
 of the [cloud-ipam concepts](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#glossary).
-Check the result in the [Registry doc preview](https://registry.terraform.io/tools/doc-preview).
+Check the result in the [Terraform Registry doc preview](https://registry.terraform.io/tools/doc-preview).
 
 ## Pull requests
 

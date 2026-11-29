@@ -14,14 +14,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        tool: [tofu, terraform]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+      - if: matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@v1
       - run: go vet ./...
-      - run: make test
-      - run: |
+      - run: make ${{ matrix.tool == 'tofu' && 'test' || 'test-terraform' }}
+      - if: matrix.tool == 'tofu'
+        run: |
           echo "Coverage: $(go tool cover -func=cover.out | tail -1)" >> "$GITHUB_STEP_SUMMARY"
   lint:
     runs-on: ubuntu-latest
@@ -75,6 +81,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@v1
       - name: Start cloud-ipam
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -102,7 +109,7 @@ jobs:
           token=$(curl -fsS -b jar -H 'Content-Type: application/json' -d '{"name":"acceptance"}' \
             "http://127.0.0.1:$IPAM_PORT/v1/iam/tokens" | jq -r .token)
           echo "::add-mask::$token"
-          { echo "CLOUD_IPAM_URL=http://127.0.0.1:$IPAM_PORT"; echo "CLOUD_IPAM_TOKEN=$token"; echo "TF_ACC=1"; } >> "$GITHUB_ENV"
+          { echo "CLOUD_IPAM_URL=http://127.0.0.1:$IPAM_PORT"; echo "CLOUD_IPAM_TOKEN=$token"; echo "TF_ACC=1"; echo "TF_ACC_TERRAFORM_PATH=$(command -v tofu)"; echo "TF_ACC_PROVIDER_HOST=registry.opentofu.org"; } >> "$GITHUB_ENV"
       - run: go test ./... -count=1 -timeout 20m
       - if: failure()
         run: docker logs ipam | tail -50
