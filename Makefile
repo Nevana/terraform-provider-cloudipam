@@ -9,6 +9,9 @@ test: ## Unit tests against the fake server (no cloud-ipam needed; Terraform is 
 testacc: ## Acceptance tests; needs TF_ACC=1, CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN of a running cloud-ipam
 	TF_ACC=1 go test ./... -count=1 -timeout 20m
 
+sweep: ## Delete acceptance-test orgs (name prefix tfacc-) left by aborted runs; needs CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN
+	go test ./internal/provider -run '^$$' -sweep=all -timeout 10m
+
 docs: ## Regenerate docs/ from the schemas, examples/ and templates/
 	go generate ./...
 

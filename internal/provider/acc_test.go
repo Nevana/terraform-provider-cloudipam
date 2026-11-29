@@ -1,6 +1,8 @@
 package provider
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"regexp"
 	"testing"
@@ -15,15 +17,26 @@ var factories = map[string]func() (tfprotov6.ProviderServer, error){
 	"cloudipam": providerserver.NewProtocol6WithError(New("test")()),
 }
 
+// testOrgName returns an org name unique to this test, so an aborted run cannot block the next one.
+// The sweeper (`make sweep`) deletes leftovers that start with testOrgPrefix.
+func testOrgName(kind string) string {
+	var b [4]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	return testOrgPrefix + kind + "-" + hex.EncodeToString(b[:])
+}
+
 // Runs against a live cloud-ipam: TF_ACC=1 CLOUD_IPAM_URL=… CLOUD_IPAM_TOKEN=… go test ./...
 func TestAccHierarchy(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
 		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
 	}
+	org := testOrgName("hierarchy")
 	cfg := func(desc string) string {
 		return `
 resource "cloudipam_org" "o" {
-  name        = "tfacc"
+  name        = "` + org + `"
   hyperscaler = "aws"
 }
 resource "cloudipam_block" "b" {
@@ -71,10 +84,11 @@ func TestAccPrefixLengthVsCIDR(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
 		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
 	}
+	org := testOrgName("prefix")
 	cfg := func(alloc string) string {
 		return `
 resource "cloudipam_org" "o" {
-  name        = "tfacc-prefix"
+  name        = "` + org + `"
   hyperscaler = "aws"
 }
 resource "cloudipam_block" "b" {
@@ -114,10 +128,11 @@ func TestAccBlockCIDRInPlace(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
 		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
 	}
+	org := testOrgName("grow")
 	cfg := func(cidr string) string {
 		return `
 resource "cloudipam_org" "o" {
-  name        = "tfacc-grow"
+  name        = "` + org + `"
   hyperscaler = "aws"
 }
 resource "cloudipam_block" "b" {
