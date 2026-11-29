@@ -67,6 +67,8 @@ TF_ACC=1 CLOUD_IPAM_URL=… CLOUD_IPAM_TOKEN=… go test ./...   # against a run
 The registry pages in `docs/` are generated: run `go generate ./...` after changing a schema or an example under
 `examples/` (CI fails when `docs/` is out of date).
 
+Acceptance tests run in CI against a live cloud-ipam for every pull request, plus a nightly run against the newest release.
+
 ## Guides
 
 Getting started and token creation, IAM permissions per resource, allocating with `prefix_length`, importing an existing

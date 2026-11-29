@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 4 * * *" # acceptance tests against the newest server release, to catch API drift
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -47,6 +50,62 @@ jobs:
       - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  acceptance:
+    # Runs the TF_ACC tests against a real cloud-ipam. Pull requests use the pinned server version; the nightly
+    # run uses the newest published one. The image is private: the package must grant this repository read access.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      IPAM_PINNED: "0.1.0-rc.1"
+      IPAM_PORT: "18080"
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: ipam
+          POSTGRES_USER: ipam
+          POSTGRES_PASSWORD: ipam
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ipam -d ipam" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Start cloud-ipam
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$IPAM_PINNED"
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            reg=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?scope=repository:nevana/cloud-ipam:pull" | jq -r .token)
+            tag=$(curl -fsS -H "Authorization: Bearer $reg" https://ghcr.io/v2/nevana/cloud-ipam/tags/list \
+              | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' | grep -v dev | sort -V | tail -1)
+          fi
+          echo "cloud-ipam $tag"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker run -d --name ipam --network host \
+            -e IPAM_DATABASE_URL='postgres://ipam:ipam@127.0.0.1:5432/ipam?sslmode=disable' \
+            -e IPAM_LISTEN_ADDR=":$IPAM_PORT" \
+            -e IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@example.com \
+            -e IPAM_BOOTSTRAP_ADMIN_PASSWORD=acceptance-test-password \
+            "ghcr.io/nevana/cloud-ipam:$tag"
+          for _ in $(seq 60); do curl -fsS "http://127.0.0.1:$IPAM_PORT/healthz" >/dev/null 2>&1 && break; sleep 2; done
+          curl -fsS "http://127.0.0.1:$IPAM_PORT/healthz" >/dev/null || { docker logs ipam; exit 1; }
+          curl -fsS -c jar -H 'Content-Type: application/json' \
+            -d '{"email":"admin@example.com","password":"acceptance-test-password"}' \
+            "http://127.0.0.1:$IPAM_PORT/v1/auth/login" >/dev/null
+          token=$(curl -fsS -b jar -H 'Content-Type: application/json' -d '{"name":"acceptance"}' \
+            "http://127.0.0.1:$IPAM_PORT/v1/iam/tokens" | jq -r .token)
+          echo "::add-mask::$token"
+          { echo "CLOUD_IPAM_URL=http://127.0.0.1:$IPAM_PORT"; echo "CLOUD_IPAM_TOKEN=$token"; echo "TF_ACC=1"; } >> "$GITHUB_ENV"
+      - run: go test ./... -count=1 -timeout 20m
+      - if: failure()
+        run: docker logs ipam | tail -50
   docs:
     runs-on: ubuntu-latest
     steps:
