@@ -20,6 +20,8 @@ resource "cloudipam_subnetwork" "app" {
 }
 ```
 
+It needs OpenTofu 1.6 or Terraform 1.8 or newer; CI tests the oldest and the newest version of both.
+
 Resources, data sources, guides and supported versions are in [`docs/`](docs/index.md); the OpenTofu
 and Terraform registries show them too once the first release is published. A complete working configuration is in [`examples/subnet`](examples/subnet/main.tf).
 

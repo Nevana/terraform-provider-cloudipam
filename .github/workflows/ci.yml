@@ -13,20 +13,37 @@ permissions:
 
 jobs:
   test:
+    # The oldest supported and the newest OpenTofu and Terraform; keep the minimums in step with
+    # "Supported versions" in templates/index.md.tmpl.
+    name: test (${{ matrix.tool }} ${{ matrix.version }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        tool: [tofu, terraform]
+        include:
+          - { tool: tofu, version: "1.6.3" }
+          - { tool: tofu, version: latest }
+          - { tool: terraform, version: "1.8.5" }
+          - { tool: terraform, version: latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
       - if: matrix.tool == 'tofu'
-        uses: opentofu/setup-opentofu@v1
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ matrix.version }}
+          tofu_wrapper: false
+      - if: matrix.tool == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ matrix.version }}
+          terraform_wrapper: false
+      - run: ${{ matrix.tool }} version
       - run: go vet ./...
       - run: make ${{ matrix.tool == 'tofu' && 'test' || 'test-terraform' }}
-      - if: matrix.tool == 'tofu'
+      - if: matrix.tool == 'tofu' && matrix.version == 'latest'
         run: |
           echo "Coverage: $(go tool cover -func=cover.out | tail -1)" >> "$GITHUB_STEP_SUMMARY"
   lint:
@@ -57,9 +74,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   acceptance:
-    # Runs the TF_ACC tests against a real cloud-ipam. Pull requests use the pinned server version; the nightly
-    # run uses the newest published one. The image is private: the package must grant this repository read access.
+    # Runs the TF_ACC tests against a real cloud-ipam, on the same tool versions as the test job. Pull requests use
+    # the pinned server version; the nightly run uses the newest published one. The image is private: the package must
+    # grant this repository read access.
+    name: acceptance (${{ matrix.tool }} ${{ matrix.version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: # the same as the test job
+        include:
+          - { tool: tofu, version: "1.6.3" }
+          - { tool: tofu, version: latest }
+          - { tool: terraform, version: "1.8.5" }
+          - { tool: terraform, version: latest }
     permissions:
       contents: read
       packages: read
@@ -81,10 +108,21 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-      - uses: opentofu/setup-opentofu@v1
+      - if: matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ matrix.version }}
+          tofu_wrapper: false
+      - if: matrix.tool == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ matrix.version }}
+          terraform_wrapper: false
+      - run: ${{ matrix.tool }} version
       - name: Start cloud-ipam
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOOL: ${{ matrix.tool }}
         run: |
           set -euo pipefail
           tag="$IPAM_PINNED"
@@ -109,7 +147,9 @@ jobs:
           token=$(curl -fsS -b jar -H 'Content-Type: application/json' -d '{"name":"acceptance"}' \
             "http://127.0.0.1:$IPAM_PORT/v1/iam/tokens" | jq -r .token)
           echo "::add-mask::$token"
-          { echo "CLOUD_IPAM_URL=http://127.0.0.1:$IPAM_PORT"; echo "CLOUD_IPAM_TOKEN=$token"; echo "TF_ACC=1"; echo "TF_ACC_TERRAFORM_PATH=$(command -v tofu)"; echo "TF_ACC_PROVIDER_HOST=registry.opentofu.org"; } >> "$GITHUB_ENV"
+          { echo "CLOUD_IPAM_URL=http://127.0.0.1:$IPAM_PORT"; echo "CLOUD_IPAM_TOKEN=$token"; echo "TF_ACC=1"; } >> "$GITHUB_ENV"
+          echo "TF_ACC_TERRAFORM_PATH=$(command -v "$TOOL")" >> "$GITHUB_ENV"
+          if [ "$TOOL" = tofu ]; then echo "TF_ACC_PROVIDER_HOST=registry.opentofu.org" >> "$GITHUB_ENV"; fi
       - run: go test ./... -count=1 -timeout 20m
       - if: failure()
         run: docker logs ipam | tail -50
@@ -138,7 +178,10 @@ jobs:
             SECURITY.md
       - uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress --scheme https README.md CONTRIBUTING.md CHANGELOG.md docs
+          # cloudIPAM is a private repository, so its links answer 404 without a token; drop the exclude once it is public.
+          args: >-
+            --no-progress --scheme https --exclude '^https://github\.com/Nevana/cloudIPAM'
+            README.md CONTRIBUTING.md CHANGELOG.md docs
           fail: true
   snapshot:
     # Dry-run of the release build; signing and publishing need secrets and are skipped.

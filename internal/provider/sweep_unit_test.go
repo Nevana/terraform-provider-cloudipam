@@ -18,9 +18,9 @@ func TestSweepOrgsDeletesOnlyTestOrgs(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/orgs" && r.URL.Query().Get("cursor") == "":
-			fmt.Fprint(w, `{"items":[{"id":"o1","name":"tfacc-hierarchy-1a","revision":3},{"id":"o2","name":"prod","revision":1}],"next_cursor":"p2"}`)
+			_, _ = fmt.Fprint(w, `{"items":[{"id":"o1","name":"tfacc-hierarchy-1a","revision":3},{"id":"o2","name":"prod","revision":1}],"next_cursor":"p2"}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/orgs" && r.URL.Query().Get("cursor") == "p2":
-			fmt.Fprint(w, `{"items":[{"id":"o3","name":"tfacc-grow-2b","revision":1},{"id":"o4","name":"tfaccess","revision":1}],"next_cursor":null}`)
+			_, _ = fmt.Fprint(w, `{"items":[{"id":"o3","name":"tfacc-grow-2b","revision":1},{"id":"o4","name":"tfaccess","revision":1}],"next_cursor":null}`)
 		case r.Method == http.MethodDelete:
 			mu.Lock()
 			deleted = append(deleted, r.URL.Path+"?"+r.URL.RawQuery+" If-Match="+r.Header.Get("If-Match"))

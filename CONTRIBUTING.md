@@ -7,6 +7,9 @@ a new one first for anything bigger than a fix.
 
 You need Go (see `go.mod`), an OpenTofu or Terraform binary (tests run on `tofu`; `make test-terraform` uses
 Terraform) and `golangci-lint`.
+CI runs the unit and acceptance tests on the oldest supported and the newest OpenTofu and Terraform; when
+a minimum changes, update the matrix in `.github/workflows/ci.yml` and "Supported versions" in
+`templates/index.md.tmpl`.
 
 ```sh
 make check     # lint, govulncheck, unit tests, docs up to date
