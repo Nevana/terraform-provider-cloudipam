@@ -1,4 +1,5 @@
 /dist/
+/THIRD_PARTY_LICENSES
 /terraform-provider-cloudipam
 *.tfstate*
 .terraform*

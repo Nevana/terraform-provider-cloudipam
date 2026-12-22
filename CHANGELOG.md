@@ -26,6 +26,7 @@ ENHANCEMENTS:
   configured.
 * Resources accept `timeouts` blocks.
 * Requests are logged with `tflog`; the token is masked.
+* Release archives carry the license texts of the third-party code compiled into the provider.
 
 BUG FIXES:
 

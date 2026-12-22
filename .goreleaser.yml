@@ -1,5 +1,10 @@
 version: 2
 project_name: terraform-provider-cloudipam # the registries take the provider name from it
+before:
+  hooks:
+    - >-
+      sh -c 'PLATFORMS="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 freebsd/amd64"
+      scripts/third-party-licenses.sh . >THIRD_PARTY_LICENSES'
 builds:
   - env: [CGO_ENABLED=0]
     flags: [-trimpath]
@@ -13,6 +18,7 @@ builds:
 archives:
   - format: zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE, THIRD_PARTY_LICENSES, README.md, CHANGELOG.md]
 checksum:
   extra_files: [{ glob: terraform-registry-manifest.json, name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json" }]
   name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
