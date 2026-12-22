@@ -11,7 +11,7 @@ import (
 // created without them has an empty plan, which resource.Test checks after every step).
 func TestAccClearOptionalAttributes(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
-		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+		t.Skip("set TF_ACC=1 to run against a cloudipam server")
 	}
 	cfg := func(extra string) string {
 		return `

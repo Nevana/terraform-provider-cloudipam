@@ -12,7 +12,7 @@ import (
 // Import by name path through the real list endpoints; the result equals import by id.
 func TestAccImportByPath(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
-		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+		t.Skip("set TF_ACC=1 to run against a cloudipam server")
 	}
 	cfg := `
 resource "cloudipam_org" "o" {

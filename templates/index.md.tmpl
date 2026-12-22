@@ -18,11 +18,8 @@ enforces overlap and containment.
 
 ## Installation
 
-`tofu init` installs `nevana/cloudipam` from the OpenTofu Registry once the first release is published. Until then,
-[build the provider from source](https://github.com/Nevana/terraform-provider-cloudipam#build-from-source).
-
-OpenTofu 1.10 and newer can also install it from the OCI registry `ghcr.io/nevana/terraform-provider-cloudipam`, for
-example when only a container registry is reachable. Add this to the CLI configuration (`~/.tofurc`, on Windows
+The provider is published as an OCI package on `ghcr.io`. It is not in the OpenTofu Registry yet, so tell OpenTofu where
+to find it. This needs OpenTofu 1.10 or newer. Add this to the CLI configuration (`~/.tofurc`, on Windows
 `%APPDATA%\tofu.rc`):
 
 ```hcl
@@ -38,14 +35,24 @@ provider_installation {
 ```
 
 The `direct` block keeps all other providers on the registry; without it OpenTofu installs nothing else. Then run
-`tofu init` again in each configuration. The OCI artifact holds the same zip as the registry release, so an existing
-`.terraform.lock.hcl` stays valid. To serve it from your own registry, copy a version with
+`tofu init`. The current release is an alpha, and OpenTofu only installs a pre-release when `version` names it exactly,
+as in the example above.
+
+`tofu init` records checksums for your own platform only. `tofu providers lock` asks the registry, not the mirror, so for
+other platforms give it the archives from the [release](https://github.com/Nevana/terraform-provider-cloudipam/releases).
+Put them into `mirror/registry.opentofu.org/nevana/cloudipam/` and name every platform you use:
+
+```sh
+tofu providers lock -fs-mirror=mirror -platform=linux_amd64 -platform=darwin_arm64 registry.opentofu.org/nevana/cloudipam
+```
+
+To serve the provider from your own registry, copy a version with
 `oras cp ghcr.io/nevana/terraform-provider-cloudipam:<version> <your registry>/<repository>:<version>` and point
 `repository_template` there; OpenTofu signs in with the credentials of `docker login` or `oras login`.
 
 ## Authentication
 
-Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_IPAM_TOKEN`. The token is an API token
+Set `url` and `token`, or the environment variables `CLOUDIPAM_URL` and `CLOUDIPAM_TOKEN`. The token is an API token
 (`ipam_t_…`) and acts as the principal that owns it. Use a service account for automation; the
 [getting started](guides/getting-started) guide creates one with the least access.
 
@@ -53,7 +60,7 @@ Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_
 
 | Component | Version |
 | --- | --- |
-| cloudipam server | 0.1.0 or newer; checked when the provider is configured |
+| cloudipam server | 0.1.0-alpha.1 or newer; checked when the provider is configured |
 | OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10 |
 
 ## Debugging

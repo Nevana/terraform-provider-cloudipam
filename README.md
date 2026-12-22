@@ -31,26 +31,47 @@ the address hierarchy (orgs, blocks, stages, subnetworks and secondary ranges), 
 prefix length and the server picks a free range.
 
 > [!NOTE]
-> There is no release yet, so `tofu init` cannot download the provider. [Build it from source](#build-from-source)
-> for now.
+> The current release, `0.1.0-alpha.1`, is an alpha: anything may still change before 0.1.0. OpenTofu only installs a
+> pre-release when `version` names it exactly, as in the example below.
 
 ## Requirements
 
-- [OpenTofu](https://opentofu.org/docs/intro/install/) 1.6 or newer
-- A running cloudipam 0.1.0 or newer, and an API token for it
+- [OpenTofu](https://opentofu.org/docs/intro/install/) 1.10 or newer; the provider itself also runs on 1.6, if you
+  [build it from source](#build-from-source)
+- A running cloudipam 0.1.0-alpha.1 or newer, and an API token for it
 - [Go](https://go.dev/doc/install), only to build the provider (the version is in [`go.mod`](go.mod))
+
+## Install
+
+The provider is an OCI package on `ghcr.io`. Tell OpenTofu where to find it in the CLI configuration (`~/.tofurc`, on
+Windows `%APPDATA%\tofu.rc`):
+
+```hcl
+provider_installation {
+  oci_mirror {
+    repository_template = "ghcr.io/nevana/terraform-provider-cloudipam"
+    include             = ["registry.opentofu.org/nevana/cloudipam"]
+  }
+  direct {
+    exclude = ["registry.opentofu.org/nevana/cloudipam"]
+  }
+}
+```
+
+`tofu init` then downloads it like any other provider. The [provider page](docs/index.md#installation) covers lock files
+and your own registry.
 
 ## Using the provider
 
 ```hcl
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
   }
 }
 
 provider "cloudipam" {
-  url = "https://ipam.example.com" # or CLOUD_IPAM_URL; the token comes from CLOUD_IPAM_TOKEN
+  url = "https://ipam.example.com" # or CLOUDIPAM_URL; the token comes from CLOUDIPAM_TOKEN
 }
 
 data "cloudipam_org" "acme" {
@@ -93,8 +114,6 @@ Pass `cloudipam_subnetwork.app.cidr` to your cloud subnet, for example to `cidr_
 | [Importing an existing hierarchy](docs/guides/importing-an-existing-hierarchy.md) | Adopt what is already in cloudipam |
 | [IAM permissions](docs/guides/iam-permissions.md) | The role each resource needs |
 | [Resources](docs/resources) and [data sources](docs/data-sources) | Every argument and attribute, with examples |
-
-The OpenTofu Registry will show the same pages once the first release is published.
 
 ## Build from source
 

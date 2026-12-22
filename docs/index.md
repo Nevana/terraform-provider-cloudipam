@@ -17,13 +17,13 @@ enforces overlap and containment.
 ```terraform
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
   }
 }
 
 provider "cloudipam" {
-  url   = "https://ipam.example.com" # or CLOUD_IPAM_URL
-  token = var.ipam_token             # or CLOUD_IPAM_TOKEN, an ipam_t_… API token
+  url   = "https://ipam.example.com" # or CLOUDIPAM_URL
+  token = var.ipam_token             # or CLOUDIPAM_TOKEN, an ipam_t_… API token
 }
 
 variable "ipam_token" {
@@ -42,11 +42,8 @@ resource "cloudipam_subnetwork" "app" {
 
 ## Installation
 
-`tofu init` installs `nevana/cloudipam` from the OpenTofu Registry once the first release is published. Until then,
-[build the provider from source](https://github.com/Nevana/terraform-provider-cloudipam#build-from-source).
-
-OpenTofu 1.10 and newer can also install it from the OCI registry `ghcr.io/nevana/terraform-provider-cloudipam`, for
-example when only a container registry is reachable. Add this to the CLI configuration (`~/.tofurc`, on Windows
+The provider is published as an OCI package on `ghcr.io`. It is not in the OpenTofu Registry yet, so tell OpenTofu where
+to find it. This needs OpenTofu 1.10 or newer. Add this to the CLI configuration (`~/.tofurc`, on Windows
 `%APPDATA%\tofu.rc`):
 
 ```hcl
@@ -62,14 +59,24 @@ provider_installation {
 ```
 
 The `direct` block keeps all other providers on the registry; without it OpenTofu installs nothing else. Then run
-`tofu init` again in each configuration. The OCI artifact holds the same zip as the registry release, so an existing
-`.terraform.lock.hcl` stays valid. To serve it from your own registry, copy a version with
+`tofu init`. The current release is an alpha, and OpenTofu only installs a pre-release when `version` names it exactly,
+as in the example above.
+
+`tofu init` records checksums for your own platform only. `tofu providers lock` asks the registry, not the mirror, so for
+other platforms give it the archives from the [release](https://github.com/Nevana/terraform-provider-cloudipam/releases).
+Put them into `mirror/registry.opentofu.org/nevana/cloudipam/` and name every platform you use:
+
+```sh
+tofu providers lock -fs-mirror=mirror -platform=linux_amd64 -platform=darwin_arm64 registry.opentofu.org/nevana/cloudipam
+```
+
+To serve the provider from your own registry, copy a version with
 `oras cp ghcr.io/nevana/terraform-provider-cloudipam:<version> <your registry>/<repository>:<version>` and point
 `repository_template` there; OpenTofu signs in with the credentials of `docker login` or `oras login`.
 
 ## Authentication
 
-Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_IPAM_TOKEN`. The token is an API token
+Set `url` and `token`, or the environment variables `CLOUDIPAM_URL` and `CLOUDIPAM_TOKEN`. The token is an API token
 (`ipam_t_…`) and acts as the principal that owns it. Use a service account for automation; the
 [getting started](guides/getting-started) guide creates one with the least access.
 
@@ -77,7 +84,7 @@ Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_
 
 | Component | Version |
 | --- | --- |
-| cloudipam server | 0.1.0 or newer; checked when the provider is configured |
+| cloudipam server | 0.1.0-alpha.1 or newer; checked when the provider is configured |
 | OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10 |
 
 ## Debugging
@@ -101,11 +108,11 @@ Read them in this order:
 
 ### Optional
 
-- `ca_cert_file` (String) Path to a PEM file with the CA that signed the server certificate. Or CLOUD_IPAM_CA_CERT. Added to the system roots.
+- `ca_cert_file` (String) Path to a PEM file with the CA that signed the server certificate. Or CLOUDIPAM_CA_CERT. Added to the system roots.
 - `ca_cert_pem` (String) PEM text of the CA that signed the server certificate. Added to the system roots.
-- `insecure` (Boolean) Skip TLS certificate verification. Or CLOUD_IPAM_INSECURE=true. WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead.
+- `insecure` (Boolean) Skip TLS certificate verification. Or CLOUDIPAM_INSECURE=true. WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead.
 - `max_retries` (Number) How often a failed request is retried (network errors, 429, 502, 503, 504; a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After.
 - `request_timeout` (Number) Timeout of one HTTP request in seconds, 1 to 600. Default 30.
 - `skip_validation` (Boolean) Do not contact the server while configuring the provider (by default it checks the url, the token and the server version). Use it for plans without network access.
-- `token` (String, Sensitive) API token (ipam_t_…). Or CLOUD_IPAM_TOKEN.
-- `url` (String) Base URL of cloudipam (http:// or https://). Or CLOUD_IPAM_URL.
+- `token` (String, Sensitive) API token (ipam_t_…). Or CLOUDIPAM_TOKEN.
+- `url` (String) Base URL of cloudipam (http:// or https://). Or CLOUDIPAM_URL.

@@ -30,20 +30,20 @@ curl -sS -X POST "$IPAM_URL/v1/iam/service-accounts/<service account id>/tokens"
 ```
 
 The request shapes are in the [cloudipam API reference](https://github.com/Nevana/cloudipam/blob/main/docs/reference/api.md). Store the `ipam_t_…` token
-in your CI secret store and pass it as `CLOUD_IPAM_TOKEN`. Rotate it before it expires.
+in your CI secret store and pass it as `CLOUDIPAM_TOKEN`. Rotate it before it expires.
 
 ## Configure the provider and create the tree
 
 ```terraform
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
   }
 }
 
 provider "cloudipam" {
-  url   = "https://ipam.example.com" # or CLOUD_IPAM_URL
-  token = var.ipam_token             # or CLOUD_IPAM_TOKEN
+  url   = "https://ipam.example.com" # or CLOUDIPAM_URL
+  token = var.ipam_token             # or CLOUDIPAM_TOKEN
 }
 
 variable "ipam_token" {

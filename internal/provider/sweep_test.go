@@ -25,7 +25,7 @@ func init() {
 	resource.AddTestSweepers("cloudipam_org", &resource.Sweeper{
 		Name: "cloudipam_org",
 		F: func(_ string) error {
-			return sweepOrgs(context.Background(), newClient(os.Getenv("CLOUD_IPAM_URL"), os.Getenv("CLOUD_IPAM_TOKEN"), "sweeper", nil))
+			return sweepOrgs(context.Background(), newClient(os.Getenv("CLOUDIPAM_URL"), os.Getenv("CLOUDIPAM_TOKEN"), "sweeper", nil))
 		},
 	})
 }
@@ -35,7 +35,7 @@ func init() {
 // returns all failures together.
 func sweepOrgs(ctx context.Context, c *client) error {
 	if c.url == "" || c.token == "" {
-		return errors.New("set CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN to sweep orgs")
+		return errors.New("set CLOUDIPAM_URL and CLOUDIPAM_TOKEN to sweep orgs")
 	}
 	type victim struct {
 		id  string

@@ -7,7 +7,7 @@ body:
       value: |
         Title: `<type>(<scope>): <description>` like a Conventional Commit.
         Types: `docs`, `ci`, `build`, `refactor`, `perf`, `test`, `chore`.
-        Example: `ci(release): publish to the OpenTofu registry`.
+        Example: `ci(release): sign the archives`.
   - type: textarea
     id: problem
     attributes:

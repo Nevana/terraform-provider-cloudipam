@@ -21,7 +21,7 @@ body:
     id: solution
     attributes:
       label: Proposed solution
-      description: The behaviour you want. Include an example configuration and the cloud-ipam API it relies on.
+      description: The behaviour you want. Include an example configuration and the cloudipam API it relies on.
     validations:
       required: true
   - type: textarea
@@ -42,7 +42,7 @@ body:
     id: notes
     attributes:
       label: Implementation notes
-      description: Code to touch, risks, links to issues this depends on, minimum cloud-ipam version.
+      description: Code to touch, risks, links to issues this depends on, minimum cloudipam version.
   - type: textarea
     id: alternatives
     attributes:
@@ -56,7 +56,7 @@ body:
         - [ ] Problem and proposed solution are clear and agreed
         - [ ] Acceptance criteria are complete and testable
         - [ ] Out of scope is written down
-        - [ ] The needed cloud-ipam API exists, or the issue that adds it is named
+        - [ ] The needed cloudipam API exists, or the issue that adds it is named
         - [ ] Not on hold
   - type: textarea
     id: dod

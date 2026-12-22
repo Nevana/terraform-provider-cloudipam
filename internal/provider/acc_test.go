@@ -29,12 +29,12 @@ func testOrgName(kind string) string {
 	return testOrgPrefix + kind + "-" + hex.EncodeToString(b[:])
 }
 
-// Acceptance tests run against a live cloud-ipam:
-// TF_ACC=1 CLOUD_IPAM_URL=… CLOUD_IPAM_TOKEN=… go test ./...
+// Acceptance tests run against a live cloudipam:
+// TF_ACC=1 CLOUDIPAM_URL=… CLOUDIPAM_TOKEN=… go test ./...
 func acc(t *testing.T) {
 	t.Helper()
 	if os.Getenv("TF_ACC") == "" {
-		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+		t.Skip("set TF_ACC=1 to run against a cloudipam server")
 	}
 }
 
@@ -210,7 +210,7 @@ resource "cloudipam_stage" "s" {
 
 // outOfBand talks to the server like a second user would.
 func outOfBand() *client {
-	return newClient(os.Getenv("CLOUD_IPAM_URL"), os.Getenv("CLOUD_IPAM_TOKEN"), "acc-test", nil)
+	return newClient(os.Getenv("CLOUDIPAM_URL"), os.Getenv("CLOUDIPAM_TOKEN"), "acc-test", nil)
 }
 
 // revision reads the current revision of a subnetwork, which If-Match needs.

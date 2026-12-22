@@ -18,8 +18,8 @@ func TestConfigure(t *testing.T) {
 	p.Schema(context.Background(), provider.SchemaRequest{}, &sch)
 	str := tftypes.String
 	typ := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"url": str, "token": str, "ca_cert_file": str, "ca_cert_pem": str, "insecure": tftypes.Bool, "request_timeout": tftypes.Number, "max_retries": tftypes.Number, "skip_validation": tftypes.Bool}}
-	t.Setenv("CLOUD_IPAM_URL", "")
-	t.Setenv("CLOUD_IPAM_TOKEN", "")
+	t.Setenv("CLOUDIPAM_URL", "")
+	t.Setenv("CLOUDIPAM_TOKEN", "")
 	for name, tc := range map[string]struct {
 		url, token tftypes.Value
 		wantAttr   string // "" means no error

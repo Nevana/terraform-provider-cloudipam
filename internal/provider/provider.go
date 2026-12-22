@@ -34,17 +34,17 @@ func (p *ipamProvider) Metadata(_ context.Context, _ provider.MetadataRequest, r
 
 func (p *ipamProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{
-		"url":   schema.StringAttribute{Optional: true, Description: "Base URL of cloudipam (http:// or https://). Or CLOUD_IPAM_URL."},
-		"token": schema.StringAttribute{Optional: true, Sensitive: true, Description: "API token (ipam_t_…). Or CLOUD_IPAM_TOKEN."},
+		"url":   schema.StringAttribute{Optional: true, Description: "Base URL of cloudipam (http:// or https://). Or CLOUDIPAM_URL."},
+		"token": schema.StringAttribute{Optional: true, Sensitive: true, Description: "API token (ipam_t_…). Or CLOUDIPAM_TOKEN."},
 		"ca_cert_file": schema.StringAttribute{Optional: true, Description: "Path to a PEM file with the CA that signed the server certificate. " +
-			"Or CLOUD_IPAM_CA_CERT. Added to the system roots."},
+			"Or CLOUDIPAM_CA_CERT. Added to the system roots."},
 		"ca_cert_pem":     schema.StringAttribute{Optional: true, Description: "PEM text of the CA that signed the server certificate. Added to the system roots."},
 		"request_timeout": schema.Int64Attribute{Optional: true, Description: "Timeout of one HTTP request in seconds, 1 to 600. Default 30."},
 		"max_retries": schema.Int64Attribute{Optional: true, Description: "How often a failed request is retried (network errors, 429, 502, 503, 504; " +
 			"a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After."},
 		"skip_validation": schema.BoolAttribute{Optional: true, Description: "Do not contact the server while configuring the provider " +
 			"(by default it checks the url, the token and the server version). Use it for plans without network access."},
-		"insecure": schema.BoolAttribute{Optional: true, Description: "Skip TLS certificate verification. Or CLOUD_IPAM_INSECURE=true. " +
+		"insecure": schema.BoolAttribute{Optional: true, Description: "Skip TLS certificate verification. Or CLOUDIPAM_INSECURE=true. " +
 			"WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead."},
 	}}
 }
@@ -93,9 +93,9 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 		}
 		return v.ValueString()
 	}
-	u, t := orEnv(cfg.URL, "CLOUD_IPAM_URL"), orEnv(cfg.Token, "CLOUD_IPAM_TOKEN")
+	u, t := orEnv(cfg.URL, "CLOUDIPAM_URL"), orEnv(cfg.Token, "CLOUDIPAM_TOKEN")
 	if u == "" || t == "" {
-		resp.Diagnostics.AddError("Missing configuration", "Set url and token, or CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN.")
+		resp.Diagnostics.AddError("Missing configuration", "Set url and token, or CLOUDIPAM_URL and CLOUDIPAM_TOKEN.")
 		return
 	}
 	if pu, err := url.Parse(u); err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" {
@@ -104,9 +104,9 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 	}
 	insecure := cfg.Insecure.ValueBool()
 	if cfg.Insecure.IsNull() {
-		insecure, _ = strconv.ParseBool(os.Getenv("CLOUD_IPAM_INSECURE"))
+		insecure, _ = strconv.ParseBool(os.Getenv("CLOUDIPAM_INSECURE"))
 	}
-	tr, err := transport(cfg.CAPEM.ValueString(), orEnv(cfg.CAFile, "CLOUD_IPAM_CA_CERT"), insecure)
+	tr, err := transport(cfg.CAPEM.ValueString(), orEnv(cfg.CAFile, "CLOUDIPAM_CA_CERT"), insecure)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid TLS configuration", err.Error())
 		return
