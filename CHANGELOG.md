@@ -20,5 +20,6 @@ FEATURES:
 * Provider settings `request_timeout`, `max_retries` and `skip_validation`; the provider checks the server when it is
   configured. Resources accept `timeouts` blocks.
 * Requests are logged with `tflog`; the token is masked.
-* Releases are also published to `ghcr.io/nevana/terraform-provider-cloudipam` for OpenTofu's `oci_mirror`.
+* Releases are published to `ghcr.io/nevana/terraform-provider-cloudipam`, for OpenTofu's `oci_mirror`, and as archives
+  on GitHub.
 * Release archives carry the license texts of the third-party code compiled into the provider.
