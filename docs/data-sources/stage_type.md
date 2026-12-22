@@ -9,7 +9,7 @@ description: |-
 
 Reads an existing stage_type by `id` or by `slug`; fails when none or several match. A stage type, for example `prod`, that stages refer to.
 
-Server concept: [catalog](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+Server concept: [catalog](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 

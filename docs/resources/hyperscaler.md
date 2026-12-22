@@ -9,7 +9,7 @@ description: |-
 
 A cloud provider that orgs allocate for, with the addresses it reserves per subnet.
 
-It manages a cloud-ipam [hyperscaler](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+It manages a cloudipam [hyperscaler](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -57,16 +57,16 @@ Optional:
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
   to = cloudipam_hyperscaler.example
-  id = "<id>"
+  id = "onprem"
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
 # Catalog entries are imported by slug.

@@ -9,7 +9,7 @@ description: |-
 
 Reads an existing block by `id` or by `name`; fails when none or several match. An address block of an org.
 
-Reads the cloud-ipam [block](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+Reads the cloudipam [block](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -39,4 +39,4 @@ data "cloudipam_block" "main" {
 
 ## Notes
 
-The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.
+The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.

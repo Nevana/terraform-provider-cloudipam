@@ -34,7 +34,7 @@ func (p *ipamProvider) Metadata(_ context.Context, _ provider.MetadataRequest, r
 
 func (p *ipamProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{
-		"url":   schema.StringAttribute{Optional: true, Description: "Base URL of cloud-ipam (http:// or https://). Or CLOUD_IPAM_URL."},
+		"url":   schema.StringAttribute{Optional: true, Description: "Base URL of cloudipam (http:// or https://). Or CLOUD_IPAM_URL."},
 		"token": schema.StringAttribute{Optional: true, Sensitive: true, Description: "API token (ipam_t_…). Or CLOUD_IPAM_TOKEN."},
 		"ca_cert_file": schema.StringAttribute{Optional: true, Description: "Path to a PEM file with the CA that signed the server certificate. " +
 			"Or CLOUD_IPAM_CA_CERT. Added to the system roots."},
@@ -120,7 +120,7 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 	}
 	if !cfg.SkipValidation.ValueBool() {
 		if name, err := checkServer(ctx, c); err != nil {
-			resp.Diagnostics.AddAttributeError(path.Root(name), "Cannot use the cloud-ipam server", err.Error()+
+			resp.Diagnostics.AddAttributeError(path.Root(name), "Cannot use the cloudipam server", err.Error()+
 				"\nSet skip_validation = true to configure the provider without contacting the server.")
 			return
 		}

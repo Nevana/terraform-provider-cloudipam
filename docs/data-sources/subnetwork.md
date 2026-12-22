@@ -9,7 +9,7 @@ description: |-
 
 Reads an existing subnetwork by `id` or by `name`; fails when none or several match. A subnetwork allocated from a stage.
 
-Reads the cloud-ipam [subnetwork](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+Reads the cloudipam [subnetwork](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -43,4 +43,4 @@ output "app_cidr" { value = data.cloudipam_subnetwork.app.cidr }
 
 ## Notes
 
-The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.
+The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.

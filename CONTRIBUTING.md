@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping to improve the cloud-ipam provider for Terraform and OpenTofu. Please
+Thank you for helping to improve the cloudipam provider for OpenTofu. Please
 [open an issue](https://github.com/Nevana/terraform-provider-cloudipam/issues/new/choose): it is the way to report a
 bug, suggest a feature or ask a question.
 
@@ -32,7 +32,7 @@ a minimum changes, update the matrix in `.github/workflows/ci.yml` and "Supporte
 
 ```sh
 make check     # lint, govulncheck, unit tests, docs up to date
-make testacc   # acceptance tests against a running cloud-ipam (TF_ACC=1, CLOUD_IPAM_URL, CLOUD_IPAM_TOKEN)
+make testacc   # acceptance tests against a running cloudipam (TF_ACC=1, CLOUD_IPAM_URL, CLOUD_IPAM_TOKEN)
 make docs      # regenerate docs/ after changing a schema, an example or a template
 make lint-docs # tofu fmt -check on examples/ and markdownlint on the hand-written Markdown
 ```
@@ -40,7 +40,7 @@ make lint-docs # tofu fmt -check on examples/ and markdownlint on the hand-writt
 Unit tests run against an in-memory fake server (`internal/provider/fake_test.go`). Anything that depends on how the
 real server behaves also needs an acceptance test.
 
-Acceptance tests run in CI against a live cloud-ipam for every pull request, plus a nightly run against the newest release.
+Acceptance tests run in CI against a live cloudipam for every pull request, plus a nightly run against the newest release.
 
 ## Documentation
 
@@ -58,8 +58,7 @@ Every resource and data source needs a page template with a `subcategory`, an ex
 `import.sh`. Write attribute descriptions as a noun phrase that ends in a period and state the format or unit, the
 default, the allowed values and whether a change replaces the resource. Follow the
 [Google developer documentation style guide](https://developers.google.com/style): sentence-case headings, the terms
-of the [cloud-ipam concepts](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#glossary).
-Check the result in the [Terraform Registry doc preview](https://registry.terraform.io/tools/doc-preview).
+of the [cloudipam concepts](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#glossary).
 
 ## For collaborators
 

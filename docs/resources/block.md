@@ -9,7 +9,7 @@ description: |-
 
 An address block of an org.
 
-It manages a cloud-ipam [block](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+It manages a cloudipam [block](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -54,7 +54,7 @@ Optional:
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
@@ -63,10 +63,10 @@ import {
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
-# Import by the UUID the server assigned. With Terraform, run terraform instead of tofu.
+# Import by the UUID the server assigned.
 tofu import cloudipam_block.example 00000000-0000-0000-0000-000000000000
 
 # Or by name path.
@@ -75,4 +75,4 @@ tofu import cloudipam_block.example acme/main
 
 ## Notes
 
-Updates and deletes send `If-Match` with the stored `revision`; a change made outside OpenTofu or Terraform fails with "changed outside OpenTofu/Terraform, run a refresh". The token needs the matching `ipam.*` permission on the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). The server's `protect_new_blocks` setting turns `deletion_protection` on for new blocks; set it to `false` and apply before you destroy the block. See [conflicts and deletion protection](../guides/conflicts-and-deletion-protection). Set `recursive_delete = true` to delete the block together with its stages.
+Updates and deletes send `If-Match` with the stored `revision`; a change made outside OpenTofu fails with "changed outside OpenTofu/Terraform, run a refresh". The token needs the matching `ipam.*` permission on the node (see [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md)). The server's `protect_new_blocks` setting turns `deletion_protection` on for new blocks; set it to `false` and apply before you destroy the block. See [conflicts and deletion protection](../guides/conflicts-and-deletion-protection). Set `recursive_delete = true` to delete the block together with its stages.

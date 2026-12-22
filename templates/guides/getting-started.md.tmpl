@@ -1,5 +1,7 @@
 ---
 page_title: "Getting started"
+description: |-
+  Create an API token, configure the provider and allocate your first subnetwork.
 ---
 
 # Getting started
@@ -15,7 +17,7 @@ creates a token:
 ```sh
 # 1. the service account
 curl -sS -X POST "$IPAM_URL/v1/iam/service-accounts" -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H 'Content-Type: application/json' -d '{"name": "sa-terraform"}'
+  -H 'Content-Type: application/json' -d '{"name": "sa-opentofu"}'
 
 # 2. a role on the org it manages (see "IAM permissions"); send the etag of the current policy
 curl -sSi "$IPAM_URL/v1/iam/policy?resource_kind=org&resource_id=<org id>" -H "Authorization: Bearer $ADMIN_TOKEN"   # the ETag header
@@ -27,7 +29,7 @@ curl -sS -X PUT "$IPAM_URL/v1/iam/policy" -H "Authorization: Bearer $ADMIN_TOKEN
 curl -sS -X POST "$IPAM_URL/v1/iam/service-accounts/<service account id>/tokens" -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
-The request shapes are in the cloud-ipam API reference (`api/openapi.yaml`). Store the `ipam_t_…` token
+The request shapes are in the [cloudipam API reference](https://github.com/Nevana/cloudipam/blob/main/docs/reference/api.md). Store the `ipam_t_…` token
 in your CI secret store and pass it as `CLOUD_IPAM_TOKEN`. Rotate it before it expires.
 
 ## Configure the provider and create the tree

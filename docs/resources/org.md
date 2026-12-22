@@ -9,7 +9,7 @@ description: |-
 
 An organization: the top level that owns blocks.
 
-It manages a cloud-ipam [org](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+It manages a cloudipam [org](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -53,7 +53,7 @@ Optional:
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
@@ -62,10 +62,10 @@ import {
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
-# Import by the UUID the server assigned. With Terraform, run terraform instead of tofu.
+# Import by the UUID the server assigned.
 tofu import cloudipam_org.example 00000000-0000-0000-0000-000000000000
 
 # Or by name path.
@@ -74,4 +74,4 @@ tofu import cloudipam_org.example acme
 
 ## Notes
 
-Updates and deletes send `If-Match` with the stored `revision`; a change made outside OpenTofu or Terraform fails with "changed outside OpenTofu/Terraform, run a refresh". The token needs the matching `ipam.*` permission on the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Set `recursive_delete = true` to delete the org together with its children.
+Updates and deletes send `If-Match` with the stored `revision`; a change made outside OpenTofu fails with "changed outside OpenTofu/Terraform, run a refresh". The token needs the matching `ipam.*` permission on the node (see [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md)). Set `recursive_delete = true` to delete the org together with its children.

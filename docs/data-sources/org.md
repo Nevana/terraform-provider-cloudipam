@@ -9,7 +9,7 @@ description: |-
 
 Reads an existing org by `id` or by `name`; fails when none or several match. An organization: the top level that owns blocks.
 
-Reads the cloud-ipam [org](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+Reads the cloudipam [org](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -39,4 +39,4 @@ data "cloudipam_org" "acme" {
 
 ## Notes
 
-The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.
+The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.
