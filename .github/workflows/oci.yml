@@ -1,0 +1,54 @@
+name: oci
+
+# Puts the zips of a GitHub release on ghcr.io for OpenTofu's oci_mirror. The release workflow calls it; run it by hand
+# to repeat an upload that failed, because a published release can't be built again.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of an existing release, such as 0.1.0-alpha.1
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+        with:
+          version: 1.4.0
+      # Layout from https://opentofu.org/docs/cli/oci_registries/provider-mirror/: one manifest per platform, one index per version.
+      - name: push to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          REPO: ghcr.io/nevana/terraform-provider-cloudipam
+        run: |
+          set -euo pipefail
+          prefix="terraform-provider-cloudipam_${VERSION}_"
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$prefix*.zip" --pattern "${prefix}SHA256SUMS"
+          sha256sum --check --ignore-missing "${prefix}SHA256SUMS"
+          oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          platforms=()
+          for zip in "$prefix"*.zip; do
+            platform="${zip#"$prefix"}" && platform="${platform%.zip}"
+            oras push --artifact-type application/vnd.opentofu.provider-target --artifact-platform "${platform/_//}" \
+              --oci-layout "layout:$platform" "${zip}:archive/zip"
+            platforms+=("$platform")
+          done
+          oras manifest index create --artifact-type application/vnd.opentofu.provider --oci-layout "layout:$VERSION" "${platforms[@]}"
+          # ghcr.io can answer "not found" for a manifest it accepted a moment ago.
+          for try in 1 2 3 4 5; do
+            oras cp --from-oci-layout "layout:$VERSION" "$REPO:$VERSION" && exit 0
+            sleep $((try * 10))
+          done
+          exit 1
