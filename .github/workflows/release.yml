@@ -1,10 +1,10 @@
 name: release
 
-# A vMAJOR.MINOR.PATCH tag builds, signs and publishes the provider: a GitHub release for the OpenTofu and Terraform
-# registries, and the same zips on ghcr.io for OpenTofu's oci_mirror. Needs GPG_PRIVATE_KEY, PASSPHRASE; not run yet.
+# A MAJOR.MINOR.PATCH tag, without a v, builds, signs and publishes the provider: a GitHub release for the OpenTofu
+# registry, and the same zips on ghcr.io for OpenTofu's oci_mirror. Needs GPG_PRIVATE_KEY, PASSPHRASE; not run yet.
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['[0-9]+.[0-9]+.[0-9]+*']
 
 permissions:
   contents: write
@@ -42,7 +42,7 @@ jobs:
           REPO: ghcr.io/nevana/terraform-provider-cloudipam
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="$GITHUB_REF_NAME"
           prefix="terraform-provider-cloudipam_${version}_"
           oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
           platforms=()
