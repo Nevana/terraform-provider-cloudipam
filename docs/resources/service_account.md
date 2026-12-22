@@ -9,7 +9,7 @@ description: |-
 
 A service account: a principal for automation that cannot sign in. Grant it a role with the server's IAM policy API and give it tokens with `cloudipam_service_account_token`. Needs a super admin token.
 
-It manages a cloud-ipam [service account](https://github.com/Nevana/cloudIPAM/blob/main/docs/how-to/automate-with-tokens.md).
+It manages a cloudipam [service account](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/automate-with-tokens.md).
 
 ## Example Usage
 
@@ -37,7 +37,7 @@ resource "cloudipam_service_account" "ci" {
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
@@ -46,7 +46,7 @@ import {
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
 tofu import cloudipam_service_account.example 00000000-0000-0000-0000-000000000000
@@ -54,4 +54,4 @@ tofu import cloudipam_service_account.example 00000000-0000-0000-0000-0000000000
 
 ## Notes
 
-Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md). Disabling a service account revokes all its tokens.
+Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md). Disabling a service account revokes all its tokens.

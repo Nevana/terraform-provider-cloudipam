@@ -1,31 +1,143 @@
-# terraform-provider-cloudipam
+<!-- markdownlint-disable MD013 MD033 MD041 -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.png">
+    <img src="assets/hero-light.png" width="400" alt="An AWS block managed by cloudipam. In the stage dev the new subnetwork checkout got the free range 10.20.10.0/24.">
+  </picture>
+</p>
 
-[![ci](https://github.com/Nevana/terraform-provider-cloudipam/actions/workflows/ci.yml/badge.svg)](https://github.com/Nevana/terraform-provider-cloudipam/actions/workflows/ci.yml)
-[![license](https://img.shields.io/github/license/Nevana/terraform-provider-cloudipam)](LICENSE)
+<h1 align="center">OpenTofu provider for cloudipam</h1>
 
-OpenTofu and Terraform provider for [cloud-ipam](https://github.com/Nevana/cloudIPAM). It manages the address hierarchy
-(orgs, blocks, stages, subnetworks), the catalog and IAM objects as code, and lets the server pick free ranges.
+<p align="center">
+  Allocate IP ranges in the same plan that creates your cloud network.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Nevana/terraform-provider-cloudipam/actions/workflows/ci.yml"><img src="https://github.com/Nevana/terraform-provider-cloudipam/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://cloudipam.dev">Website</a> ·
+  <a href="docs/index.md">Documentation</a> ·
+  <a href="examples">Examples</a> ·
+  <a href="https://github.com/Nevana/cloudipam">cloudipam</a> ·
+  <a href="https://github.com/Nevana/terraform-provider-cloudipam/issues/new/choose">Issues</a>
+</p>
+<!-- markdownlint-enable MD013 MD033 MD041 -->
+
+This provider manages [cloudipam](https://github.com/Nevana/cloudipam), a self-hosted IP address manager, as code:
+the address hierarchy (orgs, blocks, stages, subnetworks and secondary ranges), the catalog and the IAM objects. Give a
+prefix length and the server picks a free range.
+
+> [!NOTE]
+> There is no release yet, so `tofu init` cannot download the provider. [Build it from source](#build-from-source)
+> for now.
+
+## Requirements
+
+- [OpenTofu](https://opentofu.org/docs/intro/install/) 1.6 or newer
+- A running cloudipam 0.1.0 or newer, and an API token for it
+- [Go](https://go.dev/doc/install), only to build the provider (the version is in [`go.mod`](go.mod))
+
+## Using the provider
 
 ```hcl
-provider "cloudipam" {
-  url   = "https://ipam.example.com" # or CLOUD_IPAM_URL
-  token = var.ipam_token             # or CLOUD_IPAM_TOKEN
+terraform {
+  required_providers {
+    cloudipam = { source = "nevana/cloudipam" }
+  }
 }
 
+provider "cloudipam" {
+  url = "https://ipam.example.com" # or CLOUD_IPAM_URL; the token comes from CLOUD_IPAM_TOKEN
+}
+
+data "cloudipam_org" "acme" {
+  name = "acme"
+}
+
+data "cloudipam_block" "main" {
+  org_id = data.cloudipam_org.acme.id
+  name   = "main"
+}
+
+data "cloudipam_stage" "prod" {
+  block_id = data.cloudipam_block.main.id
+  name     = "prod"
+}
+
+# The server picks the lowest free /24 in the stage.
 resource "cloudipam_subnetwork" "app" {
-  stage_id      = cloudipam_stage.prod.id
+  stage_id      = data.cloudipam_stage.prod.id
   name          = "app"
   subnet_type   = "internal"
   prefix_length = 24
 }
+
+output "app_cidr" {
+  value = cloudipam_subnetwork.app.cidr
+}
 ```
 
-It needs OpenTofu 1.6 or Terraform 1.8 or newer; CI tests the oldest and the newest version of both.
+Pass `cloudipam_subnetwork.app.cidr` to your cloud subnet, for example to `cidr_block` of an `aws_subnet`.
+[`examples/subnet`](examples/subnet/main.tf) is a complete configuration that does this.
 
-Resources, data sources, guides and supported versions are in [`docs/`](docs/index.md); the OpenTofu
-and Terraform registries show them too once the first release is published. A complete working configuration is in [`examples/subnet`](examples/subnet/main.tf).
+## Documentation
 
-## Contributing
+| Page | What you find |
+| --- | --- |
+| [Provider](docs/index.md) | Configuration, authentication, supported versions |
+| [Getting started](docs/guides/getting-started.md) | A token with the least access and your first subnetwork |
+| [Allocating with prefix_length](docs/guides/allocating-with-prefix-length.md) | How the server picks a range and when it changes |
+| [Importing an existing hierarchy](docs/guides/importing-an-existing-hierarchy.md) | Adopt what is already in cloudipam |
+| [IAM permissions](docs/guides/iam-permissions.md) | The role each resource needs |
+| [Resources](docs/resources) and [data sources](docs/data-sources) | Every argument and attribute, with examples |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md), the
-[security policy](SECURITY.md) and the [changelog](CHANGELOG.md).
+The OpenTofu Registry will show the same pages once the first release is published.
+
+## Build from source
+
+1. Clone the repository and install the binary into `$(go env GOPATH)/bin`:
+
+   ```sh
+   git clone https://github.com/Nevana/terraform-provider-cloudipam.git
+   cd terraform-provider-cloudipam
+   go install
+   ```
+
+2. Point OpenTofu at it in the CLI configuration (`~/.tofurc`, on Windows `%APPDATA%\tofu.rc`). Use the absolute path
+   that `go env GOPATH` prints, followed by `/bin`:
+
+   ```hcl
+   provider_installation {
+     dev_overrides {
+       "nevana/cloudipam" = "/home/you/go/bin"
+     }
+     direct {}
+   }
+   ```
+
+3. Run `tofu plan` in your configuration. OpenTofu warns that the override is active. Skip `tofu init` when cloudipam
+   is the only provider you use: it looks for a release.
+
+## Developing the provider
+
+```sh
+make test   # unit tests against a fake server
+make docs   # regenerate docs/ after changing a schema, an example or a template
+make check  # everything that does not need a server
+```
+
+`make testacc` runs the acceptance tests against a real cloudipam. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+
+## Feedback
+
+Found a bug, missing a feature or stuck?
+[Open an issue](https://github.com/Nevana/terraform-provider-cloudipam/issues/new/choose). The project does not take
+pull requests from outside; [CONTRIBUTING.md](CONTRIBUTING.md) explains how you can help. Please report vulnerabilities
+privately, as described in [SECURITY.md](SECURITY.md). Changes per version are in the [changelog](CHANGELOG.md).
+
+## License
+
+[Apache License 2.0](LICENSE)

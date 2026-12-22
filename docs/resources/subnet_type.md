@@ -9,7 +9,7 @@ description: |-
 
 A subnetwork type, for example `internal`, that subnetworks refer to.
 
-It manages a cloud-ipam [subnet type](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+It manages a cloudipam [subnet type](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -58,16 +58,16 @@ Optional:
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
   to = cloudipam_subnet_type.example
-  id = "<id>"
+  id = "<slug>"
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
 # Catalog entries are imported by slug.

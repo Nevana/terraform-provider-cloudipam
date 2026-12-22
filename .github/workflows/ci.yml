@@ -178,9 +178,8 @@ jobs:
             SECURITY.md
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
-          # cloudIPAM is a private repository, so its links answer 404 without a token; drop the exclude once it is public.
           args: >-
-            --no-progress --scheme https --exclude '^https://github\.com/Nevana/cloudIPAM'
+            --no-progress --scheme https
             README.md CONTRIBUTING.md CHANGELOG.md docs
           fail: true
   snapshot:

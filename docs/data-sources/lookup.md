@@ -9,7 +9,7 @@ description: |-
 
 Finds the deepest node that holds an address or CIDR.
 
-Server concept: [allocation](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#allocation).
+Server concept: [allocation](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#allocation).
 
 ## Example Usage
 

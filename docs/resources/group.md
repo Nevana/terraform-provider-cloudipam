@@ -9,7 +9,7 @@ description: |-
 
 A group of users that roles can be granted to. Needs a super admin token. Members synced from an identity provider are kept and not shown; mappings to identity provider groups are not managed here.
 
-It manages a cloud-ipam [group](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/access-model.md).
+It manages a cloudipam [group](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/access-model.md).
 
 ## Example Usage
 
@@ -40,7 +40,7 @@ resource "cloudipam_group" "network" {
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
@@ -49,7 +49,7 @@ import {
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
 tofu import cloudipam_group.example 00000000-0000-0000-0000-000000000000
@@ -57,4 +57,4 @@ tofu import cloudipam_group.example 00000000-0000-0000-0000-000000000000
 
 ## Notes
 
-Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md).
+Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md).

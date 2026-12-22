@@ -2,14 +2,14 @@
 page_title: "cloudipam_identity_provider Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. The client secret is never stored: client_secret_env names an environment variable on the cloud-ipam server.
+    A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. The client secret is never stored: client_secret_env names an environment variable on the cloudipam server.
 ---
 
 # cloudipam_identity_provider (Resource)
 
-A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. The client secret is never stored: `client_secret_env` names an environment variable on the cloud-ipam server.
+A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. The client secret is never stored: `client_secret_env` names an environment variable on the cloudipam server.
 
-It manages a cloud-ipam [identity provider](https://github.com/Nevana/cloudIPAM/blob/main/docs/how-to/configure-sign-in.md) for sign-in.
+It manages a cloudipam [identity provider](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/configure-sign-in.md) for sign-in.
 
 ## Example Usage
 
@@ -19,7 +19,7 @@ resource "cloudipam_identity_provider" "google" {
   kind              = "google"
   display_name      = "Google Workspace"
   client_id         = "1234.apps.googleusercontent.com"
-  client_secret_env = "IPAM_OIDC_GOOGLE_SECRET" # a variable on the cloud-ipam server; the secret is never stored
+  client_secret_env = "IPAM_OIDC_GOOGLE_SECRET" # a variable on the cloudipam server; the secret is never stored
   allowed_domains   = ["acme.com"]
 }
 ```
@@ -52,16 +52,16 @@ resource "cloudipam_identity_provider" "google" {
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
   to = cloudipam_identity_provider.example
-  id = "<id>"
+  id = "google"
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
 # Import by provider id.

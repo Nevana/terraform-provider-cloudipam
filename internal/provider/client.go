@@ -74,7 +74,7 @@ func (c *client) do(ctx context.Context, method, path string, body any, ifMatch 
 			data, err = io.ReadAll(resp.Body)
 			_ = resp.Body.Close()
 		}
-		tflog.Debug(ctx, "cloud-ipam request", map[string]any{"method": method, "path": path, "status": status,
+		tflog.Debug(ctx, "cloudipam request", map[string]any{"method": method, "path": path, "status": status,
 			"duration_ms": time.Since(start).Milliseconds(), "attempt": attempt, "failed": err != nil})
 		retry := attempt < c.maxAttempts && ctx.Err() == nil &&
 			(err != nil && idempotent || status == 429 || status == 503 || idempotent && (status == 502 || status == 504))
