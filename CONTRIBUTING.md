@@ -32,7 +32,7 @@ a minimum changes, update the matrix in `.github/workflows/ci.yml` and "Supporte
 
 ```sh
 make check     # lint, govulncheck, unit tests, docs up to date
-make testacc   # acceptance tests against a running cloudipam (TF_ACC=1, CLOUD_IPAM_URL, CLOUD_IPAM_TOKEN)
+make testacc   # acceptance tests against a running cloudipam (TF_ACC=1, CLOUDIPAM_URL, CLOUDIPAM_TOKEN)
 make docs      # regenerate docs/ after changing a schema, an example or a template
 make lint-docs # tofu fmt -check on examples/ and markdownlint on the hand-written Markdown
 ```

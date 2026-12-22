@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// fakeIPAM is a small in-memory cloud-ipam for tests that must run without a server. It implements the generic
+// fakeIPAM is a small in-memory cloudipam for tests that must run without a server. It implements the generic
 // create/read/patch/delete endpoints of every spec with If-Match checks, plus next-available and lookup, and
 // records every request.
 type fakeIPAM struct {
@@ -124,8 +124,8 @@ func newFake(t *testing.T) *fakeIPAM {
 		reply(404, map[string]any{"detail": "no route " + r.URL.Path})
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("CLOUD_IPAM_URL", srv.URL)
-	t.Setenv("CLOUD_IPAM_TOKEN", "ipam_t_fake")
+	t.Setenv("CLOUDIPAM_URL", srv.URL)
+	t.Setenv("CLOUDIPAM_TOKEN", "ipam_t_fake")
 	return f
 }
 
@@ -339,7 +339,7 @@ func orEmpty(v any) any {
 func (f *fakeIPAM) settings(r *http.Request, body map[string]any, reply func(int, any)) {
 	o := f.objs["settings"]
 	if o == nil {
-		o = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "protect_new_blocks": true, "elastic_index": "cloud-ipam-audit"}
+		o = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "protect_new_blocks": true, "elastic_index": "cloudipam-audit"}
 		f.objs["settings"] = o
 	}
 	if r.Method == "PATCH" {

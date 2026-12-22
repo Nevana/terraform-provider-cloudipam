@@ -8,12 +8,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-// Roles, groups, service accounts and tokens against a real cloud-ipam (the token must belong to a super admin).
+// Roles, groups, service accounts and tokens against a real cloudipam (the token must belong to a super admin).
 var regexpToken = regexp.MustCompile(`^ipam_t_`)
 
 func TestAccIAM(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
-		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+		t.Skip("set TF_ACC=1 to run against a cloudipam server")
 	}
 	cfg := func(title string, disabled bool) string {
 		return `

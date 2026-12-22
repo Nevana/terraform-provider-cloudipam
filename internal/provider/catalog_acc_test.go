@@ -10,7 +10,7 @@ import (
 // The catalog resources can be created in the same configuration that uses them, and updated and imported.
 func TestAccCatalog(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
-		t.Skip("set TF_ACC=1 to run against a cloud-ipam server")
+		t.Skip("set TF_ACC=1 to run against a cloudipam server")
 	}
 	cfg := func(desc string) string {
 		return `

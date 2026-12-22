@@ -46,6 +46,6 @@ func TestSweepOrgsDeletesOnlyTestOrgs(t *testing.T) {
 
 func TestSweepOrgsNeedsCredentials(t *testing.T) {
 	if err := sweepOrgs(context.Background(), newClient("", "", "test", nil)); err == nil {
-		t.Fatal("want an error without CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN")
+		t.Fatal("want an error without CLOUDIPAM_URL and CLOUDIPAM_TOKEN")
 	}
 }

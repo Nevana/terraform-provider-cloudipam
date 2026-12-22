@@ -5,8 +5,8 @@ terraform {
 }
 
 provider "cloudipam" {
-  url   = "https://ipam.example.com" # or CLOUD_IPAM_URL
-  token = var.ipam_token             # or CLOUD_IPAM_TOKEN
+  url   = "https://ipam.example.com" # or CLOUDIPAM_URL
+  token = var.ipam_token             # or CLOUDIPAM_TOKEN
 }
 
 variable "ipam_token" {

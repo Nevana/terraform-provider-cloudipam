@@ -74,9 +74,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   acceptance:
-    # Runs the TF_ACC tests against a real cloud-ipam, on the same tool versions as the test job. Pull requests use
-    # the pinned server version; the nightly run uses the newest published one. The image is private: the package must
-    # grant this repository read access.
+    # Runs the TF_ACC tests against a real cloudipam, on the same tool versions as the test job. Pull requests use
+    # the pinned server version; the nightly run uses the newest published one.
     name: acceptance (${{ matrix.tool }} ${{ matrix.version }})
     runs-on: ubuntu-latest
     strategy:
@@ -91,7 +90,7 @@ jobs:
       contents: read
       packages: read
     env:
-      IPAM_PINNED: "0.1.0-rc.1"
+      IPAM_PINNED: "0.1.0-alpha.1"
       IPAM_PORT: "18080"
     services:
       db:
@@ -119,7 +118,7 @@ jobs:
           terraform_version: ${{ matrix.version }}
           terraform_wrapper: false
       - run: ${{ matrix.tool }} version
-      - name: Start cloud-ipam
+      - name: Start cloudipam
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TOOL: ${{ matrix.tool }}
@@ -127,18 +126,18 @@ jobs:
           set -euo pipefail
           tag="$IPAM_PINNED"
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            reg=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?scope=repository:nevana/cloud-ipam:pull" | jq -r .token)
-            tag=$(curl -fsS -H "Authorization: Bearer $reg" https://ghcr.io/v2/nevana/cloud-ipam/tags/list \
+            reg=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?scope=repository:nevana/cloudipam:pull" | jq -r .token)
+            tag=$(curl -fsS -H "Authorization: Bearer $reg" https://ghcr.io/v2/nevana/cloudipam/tags/list \
               | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' | grep -v dev | sort -V | tail -1)
           fi
-          echo "cloud-ipam $tag"
+          echo "cloudipam $tag"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker run -d --name ipam --network host \
             -e IPAM_DATABASE_URL='postgres://ipam:ipam@127.0.0.1:5432/ipam?sslmode=disable' \
             -e IPAM_LISTEN_ADDR=":$IPAM_PORT" \
             -e IPAM_BOOTSTRAP_ADMIN_EMAIL=admin@example.com \
             -e IPAM_BOOTSTRAP_ADMIN_PASSWORD=acceptance-test-password \
-            "ghcr.io/nevana/cloud-ipam:$tag"
+            "ghcr.io/nevana/cloudipam:$tag"
           for _ in $(seq 60); do curl -fsS "http://127.0.0.1:$IPAM_PORT/healthz" >/dev/null 2>&1 && break; sleep 2; done
           curl -fsS "http://127.0.0.1:$IPAM_PORT/healthz" >/dev/null || { docker logs ipam; exit 1; }
           curl -fsS -c jar -H 'Content-Type: application/json' \
@@ -147,7 +146,7 @@ jobs:
           token=$(curl -fsS -b jar -H 'Content-Type: application/json' -d '{"name":"acceptance"}' \
             "http://127.0.0.1:$IPAM_PORT/v1/iam/tokens" | jq -r .token)
           echo "::add-mask::$token"
-          { echo "CLOUD_IPAM_URL=http://127.0.0.1:$IPAM_PORT"; echo "CLOUD_IPAM_TOKEN=$token"; echo "TF_ACC=1"; } >> "$GITHUB_ENV"
+          { echo "CLOUDIPAM_URL=http://127.0.0.1:$IPAM_PORT"; echo "CLOUDIPAM_TOKEN=$token"; echo "TF_ACC=1"; } >> "$GITHUB_ENV"
           echo "TF_ACC_TERRAFORM_PATH=$(command -v "$TOOL")" >> "$GITHUB_ENV"
           if [ "$TOOL" = tofu ]; then echo "TF_ACC_PROVIDER_HOST=registry.opentofu.org" >> "$GITHUB_ENV"; fi
       - run: go test ./... -count=1 -timeout 20m

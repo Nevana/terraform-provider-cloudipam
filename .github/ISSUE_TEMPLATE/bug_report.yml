@@ -41,7 +41,7 @@ body:
   - type: input
     id: server
     attributes:
-      label: cloud-ipam server version
+      label: cloudipam server version
     validations:
       required: true
   - type: textarea

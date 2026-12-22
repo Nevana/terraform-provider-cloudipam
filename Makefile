@@ -6,16 +6,16 @@ help: ## Show this list
 # Tests run on OpenTofu (tofu on the PATH); test-terraform runs them on Terraform.
 TOFU_ENV = TF_ACC_TERRAFORM_PATH=$$(command -v tofu) TF_ACC_PROVIDER_HOST=registry.opentofu.org
 
-test: ## Unit tests on OpenTofu against the fake server (no cloud-ipam needed)
+test: ## Unit tests on OpenTofu against the fake server (no cloudipam needed)
 	$(TOFU_ENV) go test ./... -count=1 -coverprofile=cover.out
 
 test-terraform: ## The same unit tests on Terraform (downloaded if missing)
 	go test ./... -count=1
 
-testacc: ## Acceptance tests on OpenTofu; needs TF_ACC=1, CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN of a running cloud-ipam
+testacc: ## Acceptance tests on OpenTofu; needs TF_ACC=1, CLOUDIPAM_URL and CLOUDIPAM_TOKEN of a running cloudipam
 	$(TOFU_ENV) TF_ACC=1 go test ./... -count=1 -timeout 20m
 
-sweep: ## Delete acceptance-test orgs (name prefix tfacc-) left by aborted runs; needs CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN
+sweep: ## Delete acceptance-test orgs (name prefix tfacc-) left by aborted runs; needs CLOUDIPAM_URL and CLOUDIPAM_TOKEN
 	go test ./internal/provider -run '^$$' -sweep=all -timeout 10m
 
 docs: ## Regenerate docs/ from the schemas, examples/ and templates/

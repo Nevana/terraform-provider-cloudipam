@@ -50,7 +50,7 @@ terraform {
 }
 
 provider "cloudipam" {
-  url = "https://ipam.example.com" # or CLOUD_IPAM_URL; the token comes from CLOUD_IPAM_TOKEN
+  url = "https://ipam.example.com" # or CLOUDIPAM_URL; the token comes from CLOUDIPAM_TOKEN
 }
 
 data "cloudipam_org" "acme" {

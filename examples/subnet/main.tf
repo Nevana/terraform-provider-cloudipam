@@ -6,7 +6,7 @@ terraform {
   }
 }
 
-provider "cloudipam" {} # CLOUD_IPAM_URL and CLOUD_IPAM_TOKEN
+provider "cloudipam" {} # CLOUDIPAM_URL and CLOUDIPAM_TOKEN
 
 resource "cloudipam_org" "acme" {
   name        = "acme"

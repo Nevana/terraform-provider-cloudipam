@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-// minServerVersion is the oldest cloud-ipam with the API the provider uses (in-place cidr, catalogs, labels as objects).
+// minServerVersion is the oldest cloudipam with the API the provider uses (in-place cidr, catalogs, labels as objects).
 var minServerVersion = [3]int{0, 1, 0}
 
 var versionRE = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)`)

@@ -22,8 +22,8 @@ terraform {
 }
 
 provider "cloudipam" {
-  url   = "https://ipam.example.com" # or CLOUD_IPAM_URL
-  token = var.ipam_token             # or CLOUD_IPAM_TOKEN, an ipam_t_… API token
+  url   = "https://ipam.example.com" # or CLOUDIPAM_URL
+  token = var.ipam_token             # or CLOUDIPAM_TOKEN, an ipam_t_… API token
 }
 
 variable "ipam_token" {
@@ -69,7 +69,7 @@ The `direct` block keeps all other providers on the registry; without it OpenTof
 
 ## Authentication
 
-Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_IPAM_TOKEN`. The token is an API token
+Set `url` and `token`, or the environment variables `CLOUDIPAM_URL` and `CLOUDIPAM_TOKEN`. The token is an API token
 (`ipam_t_…`) and acts as the principal that owns it. Use a service account for automation; the
 [getting started](guides/getting-started) guide creates one with the least access.
 
@@ -101,11 +101,11 @@ Read them in this order:
 
 ### Optional
 
-- `ca_cert_file` (String) Path to a PEM file with the CA that signed the server certificate. Or CLOUD_IPAM_CA_CERT. Added to the system roots.
+- `ca_cert_file` (String) Path to a PEM file with the CA that signed the server certificate. Or CLOUDIPAM_CA_CERT. Added to the system roots.
 - `ca_cert_pem` (String) PEM text of the CA that signed the server certificate. Added to the system roots.
-- `insecure` (Boolean) Skip TLS certificate verification. Or CLOUD_IPAM_INSECURE=true. WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead.
+- `insecure` (Boolean) Skip TLS certificate verification. Or CLOUDIPAM_INSECURE=true. WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead.
 - `max_retries` (Number) How often a failed request is retried (network errors, 429, 502, 503, 504; a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After.
 - `request_timeout` (Number) Timeout of one HTTP request in seconds, 1 to 600. Default 30.
 - `skip_validation` (Boolean) Do not contact the server while configuring the provider (by default it checks the url, the token and the server version). Use it for plans without network access.
-- `token` (String, Sensitive) API token (ipam_t_…). Or CLOUD_IPAM_TOKEN.
-- `url` (String) Base URL of cloudipam (http:// or https://). Or CLOUD_IPAM_URL.
+- `token` (String, Sensitive) API token (ipam_t_…). Or CLOUDIPAM_TOKEN.
+- `url` (String) Base URL of cloudipam (http:// or https://). Or CLOUDIPAM_URL.
