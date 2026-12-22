@@ -31,13 +31,13 @@ the address hierarchy (orgs, blocks, stages, subnetworks and secondary ranges), 
 prefix length and the server picks a free range.
 
 > [!NOTE]
-> There is no release yet, so `tofu init` cannot download the provider. [Build it from source](#build-from-source)
-> for now.
+> The current release, `0.1.0-alpha.1`, is an alpha: anything may still change before 0.1.0. OpenTofu only installs a
+> pre-release when `version` names it exactly, as in the example below.
 
 ## Requirements
 
 - [OpenTofu](https://opentofu.org/docs/intro/install/) 1.6 or newer
-- A running cloudipam 0.1.0 or newer, and an API token for it
+- A running cloudipam 0.1.0-alpha.1 or newer, and an API token for it
 - [Go](https://go.dev/doc/install), only to build the provider (the version is in [`go.mod`](go.mod))
 
 ## Using the provider
@@ -45,7 +45,7 @@ prefix length and the server picks a free range.
 ```hcl
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
   }
 }
 
@@ -94,7 +94,7 @@ Pass `cloudipam_subnetwork.app.cidr` to your cloud subnet, for example to `cidr_
 | [IAM permissions](docs/guides/iam-permissions.md) | The role each resource needs |
 | [Resources](docs/resources) and [data sources](docs/data-sources) | Every argument and attribute, with examples |
 
-The OpenTofu Registry will show the same pages once the first release is published.
+The OpenTofu Registry shows the same pages.
 
 ## Build from source
 

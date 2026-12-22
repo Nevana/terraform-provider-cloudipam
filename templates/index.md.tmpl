@@ -18,8 +18,8 @@ enforces overlap and containment.
 
 ## Installation
 
-`tofu init` installs `nevana/cloudipam` from the OpenTofu Registry once the first release is published. Until then,
-[build the provider from source](https://github.com/Nevana/terraform-provider-cloudipam#build-from-source).
+`tofu init` installs `nevana/cloudipam` from the OpenTofu Registry. The current release is an alpha, and OpenTofu only
+installs a pre-release when `version` names it exactly, as in the example above.
 
 OpenTofu 1.10 and newer can also install it from the OCI registry `ghcr.io/nevana/terraform-provider-cloudipam`, for
 example when only a container registry is reachable. Add this to the CLI configuration (`~/.tofurc`, on Windows
@@ -53,7 +53,7 @@ Set `url` and `token`, or the environment variables `CLOUDIPAM_URL` and `CLOUDIP
 
 | Component | Version |
 | --- | --- |
-| cloudipam server | 0.1.0 or newer; checked when the provider is configured |
+| cloudipam server | 0.1.0-alpha.1 or newer; checked when the provider is configured |
 | OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10 |
 
 ## Debugging

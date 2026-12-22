@@ -1,7 +1,7 @@
 # A block, a stage and a subnetwork; the subnet CIDR feeds an aws_subnet in the same plan.
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
     aws       = { source = "hashicorp/aws" }
   }
 }
