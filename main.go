@@ -4,7 +4,7 @@ import (
 	"context"
 	"log"
 
-	"github.com/Nevana/terraform-provider-cloud-ipam/internal/provider"
+	"github.com/Nevana/terraform-provider-cloudipam/internal/provider"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 )
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Planned work lives in [GitHub issues](https://github.com/Nevana/terraform-provider-cloud-ipam/issues); pick one or open
+Planned work lives in [GitHub issues](https://github.com/Nevana/terraform-provider-cloudipam/issues); pick one or open
 a new one first for anything bigger than a fix.
 
 ## Set up

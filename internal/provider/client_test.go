@@ -74,13 +74,13 @@ func TestClientRetry(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := newClient(srv.URL, "tok", "terraform-provider-cloud-ipam/1 (Terraform 1.9)", nil)
+	c := newClient(srv.URL, "tok", "terraform-provider-cloudipam/1 (Terraform 1.9)", nil)
 	c.backoff = time.Millisecond
 	ctx := context.Background()
 	if got, err := c.do(ctx, "GET", "/flaky", nil, 0); err != nil || got["ok"] != true || n.Load() != 3 {
 		t.Fatalf("flaky: %v %v after %d", got, err, n.Load())
 	}
-	if ua != "terraform-provider-cloud-ipam/1 (Terraform 1.9)" {
+	if ua != "terraform-provider-cloudipam/1 (Terraform 1.9)" {
 		t.Fatalf("user agent %q", ua)
 	}
 	n.Store(0)

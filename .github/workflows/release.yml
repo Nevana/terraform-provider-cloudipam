@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          prefix="terraform-provider-cloud-ipam_${version}_"
+          prefix="terraform-provider-cloudipam_${version}_"
           oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
           platforms=()
           for zip in "$prefix"*.zip; do
