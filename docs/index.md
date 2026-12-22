@@ -1,13 +1,13 @@
 ---
 page_title: "cloudipam Provider"
 description: |-
-  Manages the address hierarchy of cloud-ipam: orgs, blocks, stages, subnetworks and the catalog.
+  Manage cloudipam with OpenTofu: orgs, blocks, stages, subnetworks, the catalog and IAM.
 ---
 
 # cloudipam Provider
 
-The provider manages [cloud-ipam](https://github.com/Nevana/cloudIPAM), a self-hosted IP address manager, as code. It maps
-the [hierarchy](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy) of orgs, blocks,
+The provider manages [cloudipam](https://github.com/Nevana/cloudipam), a self-hosted IP address manager, as code. It maps
+the [hierarchy](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy) of orgs, blocks,
 stages, subnetworks and secondary ranges to resources, reads existing nodes and free ranges with data sources, and
 manages the catalog and IAM objects. Allocate with `prefix_length` and the server picks a free range; the database
 enforces overlap and containment.
@@ -15,15 +15,35 @@ enforces overlap and containment.
 ## Example Usage
 
 ```terraform
+terraform {
+  required_providers {
+    cloudipam = { source = "nevana/cloudipam" }
+  }
+}
+
 provider "cloudipam" {
   url   = "https://ipam.example.com" # or CLOUD_IPAM_URL
   token = var.ipam_token             # or CLOUD_IPAM_TOKEN, an ipam_t_… API token
+}
+
+variable "ipam_token" {
+  type      = string
+  sensitive = true
+}
+
+# The server picks the lowest free /24 in the stage; read it from cidr.
+resource "cloudipam_subnetwork" "app" {
+  stage_id      = "00000000-0000-0000-0000-000000000000" # the ID of an existing stage
+  name          = "app"
+  subnet_type   = "internal"
+  prefix_length = 24
 }
 ```
 
 ## Installation
 
-`tofu init` and `terraform init` install `nevana/cloudipam` from the OpenTofu or Terraform registry.
+`tofu init` installs `nevana/cloudipam` from the OpenTofu Registry once the first release is published. Until then,
+[build the provider from source](https://github.com/Nevana/terraform-provider-cloudipam#build-from-source).
 
 OpenTofu 1.10 and newer can also install it from the OCI registry `ghcr.io/nevana/terraform-provider-cloudipam`, for
 example when only a container registry is reachable. Add this to the CLI configuration (`~/.tofurc`, on Windows
@@ -47,8 +67,6 @@ The `direct` block keeps all other providers on the registry; without it OpenTof
 `oras cp ghcr.io/nevana/terraform-provider-cloudipam:<version> <your registry>/<repository>:<version>` and point
 `repository_template` there; OpenTofu signs in with the credentials of `docker login` or `oras login`.
 
-Terraform cannot install providers from OCI registries; it uses the registry only.
-
 ## Authentication
 
 Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_IPAM_TOKEN`. The token is an API token
@@ -59,9 +77,8 @@ Set `url` and `token`, or the environment variables `CLOUD_IPAM_URL` and `CLOUD_
 
 | Component | Version |
 | --- | --- |
-| cloud-ipam server | 0.1.0 or newer; checked when the provider is configured |
+| cloudipam server | 0.1.0 or newer; checked when the provider is configured |
 | OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10 |
-| Terraform | 1.8 and newer; resource identity import needs 1.12 |
 
 ## Debugging
 
@@ -91,4 +108,4 @@ Read them in this order:
 - `request_timeout` (Number) Timeout of one HTTP request in seconds, 1 to 600. Default 30.
 - `skip_validation` (Boolean) Do not contact the server while configuring the provider (by default it checks the url, the token and the server version). Use it for plans without network access.
 - `token` (String, Sensitive) API token (ipam_t_…). Or CLOUD_IPAM_TOKEN.
-- `url` (String) Base URL of cloud-ipam (http:// or https://). Or CLOUD_IPAM_URL.
+- `url` (String) Base URL of cloudipam (http:// or https://). Or CLOUD_IPAM_URL.

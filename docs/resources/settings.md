@@ -2,14 +2,14 @@
 page_title: "cloudipam_settings Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    The global settings of cloud-ipam (a single object). Needs an admin token. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (IPAM_MANAGED_SETTINGS) cannot be changed here.
+    The global settings of cloudipam (a single object). Needs an admin token. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (IPAM_MANAGED_SETTINGS) cannot be changed here.
 ---
 
 # cloudipam_settings (Resource)
 
-The global settings of cloud-ipam (a single object). Needs an admin token. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (`IPAM_MANAGED_SETTINGS`) cannot be changed here.
+The global settings of cloudipam (a single object). Needs an admin token. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (`IPAM_MANAGED_SETTINGS`) cannot be changed here.
 
-It manages the global settings of cloud-ipam. There is one settings object, so declare this resource once.
+It manages the global settings of cloudipam. There is one settings object, so declare this resource once.
 
 ## Example Usage
 
@@ -52,16 +52,16 @@ resource "cloudipam_settings" "this" {
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
   to = cloudipam_settings.example
-  id = "<id>"
+  id = "settings"
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 ```shell
 # The settings are one object; the id is always "settings".

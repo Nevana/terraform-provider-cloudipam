@@ -9,7 +9,7 @@ description: |-
 
 Free prefixes, lowest address first. Set block_id or stage_id. The result changes as soon as a prefix is taken: do not feed a resource's cidr from it (the next plan would move the resource). Allocate with the resource's prefix_length instead; use this data source only to preview free space.
 
-Nothing is reserved; see the server concept [allocation](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#allocation).
+Nothing is reserved; see the server concept [allocation](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#allocation).
 
 ## Example Usage
 

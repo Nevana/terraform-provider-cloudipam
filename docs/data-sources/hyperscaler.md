@@ -9,7 +9,7 @@ description: |-
 
 Reads an existing hyperscaler by `id` or by `slug`; fails when none or several match. A cloud provider that orgs allocate for, with the addresses it reserves per subnet.
 
-Server concept: [catalog](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+Server concept: [catalog](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 

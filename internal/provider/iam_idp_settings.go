@@ -53,7 +53,7 @@ func (r *idpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 	// The server derives issuer (google, entra) and tenant_id, so they are computed when left out.
 	keep := []planmodifier.String{stringplanmodifier.UseStateForUnknown()}
 	resp.Schema = schema.Schema{Description: "A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. " +
-		"The client secret is never stored: `client_secret_env` names an environment variable on the cloud-ipam server.",
+		"The client secret is never stored: `client_secret_env` names an environment variable on the cloudipam server.",
 		Attributes: map[string]schema.Attribute{
 			"id":                schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{slugCheck}, Description: "Provider id (a slug) and import ID. Changing it replaces the provider."},
 			"kind":              schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: nameCheck(kindRE, "google, entra or oidc"), Description: "`google`, `entra` or `oidc`. Changing it replaces the provider."},
@@ -210,7 +210,7 @@ func (r *settingsResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			attrs[f.name] = schema.StringAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: idPlan}
 		}
 	}
-	resp.Schema = schema.Schema{Description: "The global settings of cloud-ipam (a single object). Needs an admin token. " +
+	resp.Schema = schema.Schema{Description: "The global settings of cloudipam (a single object). Needs an admin token. " +
 		"Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (`IPAM_MANAGED_SETTINGS`) cannot be changed here.",
 		Attributes: attrs}
 }

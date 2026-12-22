@@ -1,5 +1,7 @@
 ---
 page_title: "Allocating with prefix_length"
+description: |-
+  Let the server pick a free range, and why the cloudipam_next_available data source is only a preview.
 ---
 
 # Allocating with prefix_length
@@ -18,7 +20,7 @@ source only to preview free space, for example in an `output`.
 
 ## Rules
 
-- `cidr` and `prefix_length` are mutually exclusive; `tofu validate` (Terraform: `terraform validate`) reports both together.
+- `cidr` and `prefix_length` are mutually exclusive; `tofu validate` reports both together.
 - Changing `prefix_length` to a different length replaces the resource (a new range is allocated, so anything that uses
   the old `cidr` is replaced too). Switching from `prefix_length = 24` to the equal `cidr = "10.0.0.0/24"` is an
   in-place update.

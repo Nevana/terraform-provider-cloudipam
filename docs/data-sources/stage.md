@@ -9,7 +9,7 @@ description: |-
 
 Reads an existing stage by `id` or by `name`; fails when none or several match. A stage (for example prod) carved out of a block.
 
-Reads the cloud-ipam [stage](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#the-hierarchy).
+Reads the cloudipam [stage](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy).
 
 ## Example Usage
 
@@ -48,4 +48,4 @@ resource "cloudipam_subnetwork" "app" {
 
 ## Notes
 
-The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.
+The token needs read access to the node (see [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md)). Fails when none or several objects match.

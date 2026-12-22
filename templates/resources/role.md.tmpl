@@ -9,7 +9,7 @@ description: |-
 
 {{.Description | trimspace}}
 
-It manages a cloud-ipam [custom role](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md#roles).
+It manages a cloudipam [custom role](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md#roles).
 
 ## Example Usage
 
@@ -20,20 +20,20 @@ It manages a cloud-ipam [custom role](https://github.com/Nevana/cloudIPAM/blob/m
 
 ## Import
 
-Import with an `import` block (OpenTofu and Terraform 1.5 and later):
+Import with an `import` block:
 
 ```terraform
 import {
   to = cloudipam_role.example
-  id = "<id>"
+  id = "custom.net-reader"
 }
 ```
 
-The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too (Terraform: [`terraform import`](https://developer.hashicorp.com/terraform/cli/commands/import)):
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
 
 {{codefile "shell" .ImportFile}}
 {{- end}}
 
 ## Notes
 
-Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudIPAM/blob/main/docs/reference/permissions-and-roles.md). Changing `name` replaces the role.
+Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md). Changing `name` replaces the role.
