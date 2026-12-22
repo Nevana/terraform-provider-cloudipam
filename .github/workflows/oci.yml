@@ -46,9 +46,45 @@ jobs:
             platforms+=("$platform")
           done
           oras manifest index create --artifact-type application/vnd.opentofu.provider --oci-layout "layout:$VERSION" "${platforms[@]}"
-          # ghcr.io can answer "not found" for a manifest it accepted a moment ago.
-          for try in 1 2 3 4 5; do
+          # ghcr.io answers "not found" for a manifest it has just stored, so each try can get only one manifest further.
+          for try in {1..15}; do
             oras cp --from-oci-layout "layout:$VERSION" "$REPO:$VERSION" && exit 0
-            sleep $((try * 10))
+            echo "try $try failed"
+            sleep 10
           done
           exit 1
+
+  # Installs the version the way the README says, without a login.
+  install:
+    needs: push
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
+      - env:
+          VERSION: ${{ inputs.version }}
+          TF_CLI_CONFIG_FILE: ${{ github.workspace }}/tofu.rc
+        run: |
+          set -euo pipefail
+          cat > tofu.rc <<'RC'
+          provider_installation {
+            oci_mirror {
+              repository_template = "ghcr.io/nevana/terraform-provider-cloudipam"
+              include             = ["registry.opentofu.org/nevana/cloudipam"]
+            }
+            direct {
+              exclude = ["registry.opentofu.org/nevana/cloudipam"]
+            }
+          }
+          RC
+          cat > main.tf <<TF
+          terraform {
+            required_providers {
+              cloudipam = { source = "nevana/cloudipam", version = "$VERSION" }
+            }
+          }
+          TF
+          tofu init
+          tofu providers schema -json | jq -e '.provider_schemas["registry.opentofu.org/nevana/cloudipam"].resource_schemas | length > 0'
