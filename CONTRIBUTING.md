@@ -1,7 +1,26 @@
 # Contributing
 
-Planned work lives in [GitHub issues](https://github.com/Nevana/terraform-provider-cloudipam/issues); pick one or open
-a new one first for anything bigger than a fix.
+Thank you for helping to improve the cloud-ipam provider for Terraform and OpenTofu. Please
+[open an issue](https://github.com/Nevana/terraform-provider-cloudipam/issues/new/choose): it is the way to report a
+bug, suggest a feature or ask a question.
+
+The project does not take pull requests from outside. Only collaborators can open them.
+
+## A good issue
+
+- Search the [existing issues](https://github.com/Nevana/terraform-provider-cloudipam/issues) first.
+- One topic per issue. The forms ask for what is needed.
+- For a bug: the versions, the steps, what you expected and what you got.
+- For a feature: the problem you have, not only the solution you have in mind.
+- Remove secrets, tokens and internal hostnames from logs and state files.
+
+Report vulnerabilities as described in [SECURITY.md](SECURITY.md), not in a public issue. Everyone taking part
+follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Your own changes
+
+The [Apache License 2.0](LICENSE) lets you change the provider and publish your own version under its terms. The
+sections below show how to build and test it.
 
 ## Set up
 
@@ -42,8 +61,9 @@ default, the allowed values and whether a change replaces the resource. Follow t
 of the [cloud-ipam concepts](https://github.com/Nevana/cloudIPAM/blob/main/docs/explanation/concepts.md#glossary).
 Check the result in the [Terraform Registry doc preview](https://registry.terraform.io/tools/doc-preview).
 
-## Pull requests
+## For collaborators
 
+- Pick or open an issue. Planned work lives there.
 - One logical change per pull request and per commit; use
   [Conventional Commits](https://www.conventionalcommits.org/) for commits and for the pull request title (`feat:`,
   `fix:`, `docs:`, `test:`, `ci:`; a `!` marks a breaking change, for example a schema change that needs a state upgrade).
@@ -52,5 +72,3 @@ Check the result in the [Terraform Registry doc preview](https://registry.terraf
 - Add a `CHANGELOG.md` entry under `FEATURES`, `ENHANCEMENTS`, `BUG FIXES` or `BREAKING CHANGES`.
 - Run `make check` and `make lint-docs` before pushing. CI runs the same checks.
 - Open issues carry exactly one `priority:` label and their type; follow `AGENTS.md` when labelling.
-
-By contributing you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
