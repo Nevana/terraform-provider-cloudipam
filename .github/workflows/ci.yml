@@ -90,7 +90,7 @@ jobs:
       contents: read
       packages: read
     env:
-      IPAM_PINNED: "0.1.0-alpha.1"
+      IPAM_PINNED: "0.0.1-dev.22"
       IPAM_PORT: "18080"
     services:
       db:
