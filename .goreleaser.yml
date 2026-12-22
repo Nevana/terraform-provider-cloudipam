@@ -1,4 +1,5 @@
 version: 2
+project_name: terraform-provider-cloudipam # the registries take the provider name from it
 builds:
   - env: [CGO_ENABLED=0]
     flags: [-trimpath]

@@ -111,7 +111,7 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 		resp.Diagnostics.AddError("Invalid TLS configuration", err.Error())
 		return
 	}
-	c := newClient(u, t, fmt.Sprintf("terraform-provider-cloud-ipam/%s (OpenTofu/Terraform %s)", p.version, req.TerraformVersion), tr)
+	c := newClient(u, t, fmt.Sprintf("terraform-provider-cloudipam/%s (OpenTofu/Terraform %s)", p.version, req.TerraformVersion), tr)
 	if !cfg.RequestTimeout.IsNull() {
 		c.http.Timeout = time.Duration(cfg.RequestTimeout.ValueInt64()) * time.Second
 	}

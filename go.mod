@@ -1,4 +1,4 @@
-module github.com/Nevana/terraform-provider-cloud-ipam
+module github.com/Nevana/terraform-provider-cloudipam
 
 go 1.27.4
 
