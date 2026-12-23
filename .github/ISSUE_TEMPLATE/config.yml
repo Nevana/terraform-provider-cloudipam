@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Documentation
+    url: https://github.com/Nevana/terraform-provider-cloudipam/blob/main/docs/index.md
+    about: Guides and reference. Your answer may be there already.
   - name: Security vulnerability
     url: https://github.com/Nevana/terraform-provider-cloudipam/security/advisories/new
     about: Do not open a public issue. Report it privately.
