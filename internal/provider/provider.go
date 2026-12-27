@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -133,7 +134,7 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 			return
 		}
 	}
-	resp.ResourceData, resp.DataSourceData = c, c
+	resp.ResourceData, resp.DataSourceData, resp.EphemeralResourceData = c, c, c
 }
 
 // loopback reports whether host is this machine, where http:// is fine.
@@ -180,11 +181,14 @@ func (p *ipamProvider) Resources(context.Context) []func() resource.Resource {
 	}
 	return append(out,
 		func() resource.Resource { return &roleResource{} },
+		func() resource.Resource { return &iamMemberResource{} },
+		func() resource.Resource { return &userResource{} },
 		func() resource.Resource { return &groupResource{} },
 		func() resource.Resource { return &saResource{} },
 		func() resource.Resource { return &tokenResource{} },
 		func() resource.Resource { return &idpResource{} },
-		func() resource.Resource { return &settingsResource{} })
+		func() resource.Resource { return &settingsResource{} },
+		func() resource.Resource { return &webhookResource{} })
 }
 
 func (p *ipamProvider) DataSources(context.Context) []func() datasource.DataSource {
@@ -193,9 +197,18 @@ func (p *ipamProvider) DataSources(context.Context) []func() datasource.DataSour
 		func() datasource.DataSource { return &lookup{} },
 	}
 	for _, s := range specs {
-		if s.typeName != "secondary_range" { // not asked for; add it here when someone needs it
-			out = append(out, func() datasource.DataSource { return &objectData{spec: s} })
+		out = append(out, func() datasource.DataSource { return &objectData{spec: s} })
+		if _, ok := listFilters[s.typeName]; ok {
+			out = append(out, func() datasource.DataSource { return &listData{spec: s} })
 		}
 	}
+	for _, s := range iamSpecs {
+		out = append(out, func() datasource.DataSource { return &iamData{spec: s} })
+	}
 	return out
+}
+
+// EphemeralResources implements provider.ProviderWithEphemeralResources. Older versions of OpenTofu ignore them.
+func (p *ipamProvider) EphemeralResources(context.Context) []func() ephemeral.EphemeralResource {
+	return []func() ephemeral.EphemeralResource{func() ephemeral.EphemeralResource { return &ephemeralToken{} }}
 }

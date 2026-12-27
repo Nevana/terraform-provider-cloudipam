@@ -70,37 +70,32 @@ func (r *genericResource) save(ctx context.Context, obj map[string]any, prior ge
 			set(f.name, v)
 			continue
 		}
-		raw := obj[f.name]
-		switch f.kind {
-		case kInt:
-			if n, ok := raw.(float64); ok {
-				set(f.name, types.Int64Value(int64(n)))
-			} else {
-				set(f.name, types.Int64Null())
-			}
-		case kBool:
-			b, ok := raw.(bool)
-			if !ok {
-				set(f.name, types.BoolValue(false))
-			} else {
-				set(f.name, types.BoolValue(b))
-			}
-		case kLabels:
-			m := map[string]attr.Value{}
-			if lm, ok := raw.(map[string]any); ok {
-				for k, e := range lm {
-					m[k] = types.StringValue(fmt.Sprint(e))
-				}
-			}
-			mv, d := types.MapValue(types.StringType, m)
-			diags.Append(d...)
-			set(f.name, mv)
-		default:
-			if s, ok := raw.(string); ok {
-				set(f.name, types.StringValue(s))
-			} else {
-				set(f.name, types.StringNull())
+		set(f.name, apiValue(f, obj[f.name]))
+	}
+}
+
+// apiValue converts a JSON value to the attribute value of a field.
+func apiValue(f field, raw any) attr.Value {
+	switch f.kind {
+	case kInt:
+		if n, ok := raw.(float64); ok {
+			return types.Int64Value(int64(n))
+		}
+		return types.Int64Null()
+	case kBool:
+		b, _ := raw.(bool)
+		return types.BoolValue(b)
+	case kLabels:
+		m := map[string]attr.Value{}
+		if lm, ok := raw.(map[string]any); ok {
+			for k, e := range lm {
+				m[k] = types.StringValue(fmt.Sprint(e))
 			}
 		}
+		return types.MapValueMust(types.StringType, m)
 	}
+	if s, ok := raw.(string); ok {
+		return types.StringValue(s)
+	}
+	return types.StringNull()
 }

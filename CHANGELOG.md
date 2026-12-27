@@ -11,8 +11,28 @@ BREAKING CHANGES:
 * The provider no longer follows redirects. An `http://` address that redirects to `https://` is refused with the address
   to use; before, creates were lost ([#21](https://github.com/Nevana/terraform-provider-cloudipam/issues/21)).
 
+FEATURES:
+
+* **New resource** `cloudipam_iam_member` grants a role on a node
+  ([#26](https://github.com/Nevana/terraform-provider-cloudipam/issues/26)).
+* **New resource** `cloudipam_user` manages users of an identity provider and invites local ones
+  ([#35](https://github.com/Nevana/terraform-provider-cloudipam/issues/35)).
+* **New resource** `cloudipam_webhook` manages Slack, Teams, JSON and email targets
+  ([#34](https://github.com/Nevana/terraform-provider-cloudipam/issues/34)).
+* **New data sources** `cloudipam_user`, `cloudipam_group`, `cloudipam_service_account` and `cloudipam_role`
+  ([#27](https://github.com/Nevana/terraform-provider-cloudipam/issues/27)).
+* **New data sources** `cloudipam_orgs`, `cloudipam_blocks`, `cloudipam_stages`, `cloudipam_subnetworks` and
+  `cloudipam_secondary_ranges` list the children of a node, and `cloudipam_secondary_range` reads one
+  ([#33](https://github.com/Nevana/terraform-provider-cloudipam/issues/33)).
+* **New ephemeral resource** `cloudipam_service_account_token` creates a token for one run and keeps it out of the state
+  ([#32](https://github.com/Nevana/terraform-provider-cloudipam/issues/32)).
+
 ENHANCEMENTS:
 
+* resource/cloudipam_group: Add `mappings` to groups of identity providers
+  ([#29](https://github.com/Nevana/terraform-provider-cloudipam/issues/29)).
+* resource/cloudipam_service_account_token: Add `renew_before_days` to replace a token before it expires
+  ([#30](https://github.com/Nevana/terraform-provider-cloudipam/issues/30)).
 * resource/cloudipam_settings: Add `invite_valid_hours` and `dashboard_default_layout`
   ([#17](https://github.com/Nevana/terraform-provider-cloudipam/issues/17)). An empty string clears optional settings such
   as `alertmanager_url` ([#31](https://github.com/Nevana/terraform-provider-cloudipam/issues/31)).

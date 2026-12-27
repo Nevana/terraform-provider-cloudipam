@@ -194,8 +194,8 @@ func (r *idpResource) ImportState(ctx context.Context, req resource.ImportStateR
 
 // ── cloudipam_settings ──────────────────────────────────────────────────────
 
-// settingFields are the global settings (/v1/settings). Webhooks are not managed here: they replace the whole
-// list and name server variables, so they need a resource of their own.
+// settingFields are the global settings (/v1/settings). Webhooks are not managed here: they are a
+// list, whose entries are resources of their own (cloudipam_webhook).
 var settingFields = []struct {
 	name string
 	kind byte // f float, i integer, b bool, s string, c string that "" clears (null on the server), j JSON text, cleared like c
@@ -370,19 +370,20 @@ func setSettings(ctx context.Context, obj map[string]any, prior getFunc, st *tfs
 
 // getSettings reads the settings. To everyone but super admins the server shows only a few of them, which must not be
 // mistaken for all.
-func (r *settingsResource) getSettings(ctx context.Context) (map[string]any, error) {
-	obj, err := r.c.do(ctx, "GET", "/v1/settings", nil, 0)
+func getSettings(ctx context.Context, c *client) (map[string]any, error) {
+	obj, err := c.do(ctx, "GET", "/v1/settings", nil, 0)
 	if err != nil {
 		return nil, err
 	}
 	if _, ok := obj["audit_retention_days"]; !ok {
-		return nil, errors.New("the server hides most settings from this token; cloudipam_settings needs the token of a super admin")
+		return nil, errors.New("the server hides most settings from this token; reading and changing them needs the token of a super admin")
 	}
 	return obj, nil
 }
 
 func (r *settingsResource) apply(ctx context.Context, plan tfsdk.Plan, st *tfsdk.State, diags *diag.Diagnostics) {
-	cur, err := r.getSettings(ctx) // the current revision for If-Match
+	defer r.c.lock("settings")()      // cloudipam_webhook writes the same object
+	cur, err := getSettings(ctx, r.c) // the current revision for If-Match
 	if err != nil {
 		diags.AddError("Read failed", err.Error())
 		return
@@ -418,7 +419,7 @@ func (r *settingsResource) Update(ctx context.Context, req resource.UpdateReques
 }
 
 func (r *settingsResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	obj, err := r.getSettings(ctx)
+	obj, err := getSettings(ctx, r.c)
 	if err != nil {
 		resp.Diagnostics.AddError("Read failed", err.Error())
 		return

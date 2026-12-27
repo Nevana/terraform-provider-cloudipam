@@ -49,7 +49,7 @@ Acceptance tests run in CI against a live cloudipam for every pull request, plus
 | To change | Edit |
 | --- | --- |
 | An attribute description | The schema in `internal/provider/` (`Description`; see `fieldDocs` and `typeDocs` in `resource.go`) |
-| An example | `examples/resources/<name>/resource.tf` or `import.sh`, `examples/data-sources/<name>/data-source.tf` |
+| An example | `examples/resources/<name>/resource.tf` or `import.sh`, `examples/data-sources/<name>/data-source.tf`, `examples/ephemeral-resources/<name>/ephemeral-resource.tf` |
 | The sections, subcategory or notes of a page | `templates/resources/<name>.md.tmpl` or `templates/data-sources/<name>.md.tmpl` |
 | The provider page | `templates/index.md.tmpl` |
 | A guide | `templates/guides/<name>.md.tmpl`, with its examples in `examples/guides/` |

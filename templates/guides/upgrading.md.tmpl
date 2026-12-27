@@ -35,3 +35,11 @@ the next run (schema version 1); no `tofu state` commands are needed.
   as `0`.
 - `max_retries` no longer limits how often a request is repeated after a `429`. The provider waits until the server
   accepts it, for at most 20 minutes or the time in the `timeouts` block.
+
+## New attributes after 0.1.0-alpha.1
+
+- `cloudipam_group` shows the mappings to groups of identity providers in `mappings`. Existing states load without
+  changes, and mappings you made elsewhere stay until you add `mappings` to the configuration.
+- `cloudipam_service_account_token` takes `renew_before_days`. Adding it does not replace the token.
+- `cloudipam_iam_member` replaces grants made with `curl` or in the web UI. Import them, or declare them: a grant that
+  exists already is adopted.

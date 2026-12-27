@@ -2,12 +2,12 @@
 page_title: "cloudipam_service_account_token Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    An API token of a service account. The secret is returned once, when the token is created, and is kept in the OpenTofu state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one. Every argument forces a new token. Needs a super admin token.
+    An API token of a service account. The secret is returned once, when the token is created, and is kept in the OpenTofu state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one; renew_before_days replaces it in time. Every other argument forces a new token. Needs a super admin token.
 ---
 
 # cloudipam_service_account_token (Resource)
 
-An API token of a service account. The secret is returned once, when the token is created, and is kept in the OpenTofu state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one. Every argument forces a new token. Needs a super admin token.
+An API token of a service account. The secret is returned once, when the token is created, and is kept in the OpenTofu state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next apply creates a new one; `renew_before_days` replaces it in time. Every other argument forces a new token. Needs a super admin token.
 
 It manages a cloudipam [service account token](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/automate-with-tokens.md).
 
@@ -18,6 +18,11 @@ resource "cloudipam_service_account_token" "ci" {
   service_account_id = cloudipam_service_account.ci.id
   name               = "pipeline"
   expires_in_days    = 90
+  renew_before_days  = 30 # replaced by the first apply in the last 30 days
+
+  lifecycle {
+    create_before_destroy = true # the old token works until the new one exists
+  }
 }
 
 # The secret is kept in the state (sensitive). Hand it to the pipeline's secret store, not to an output.
@@ -34,6 +39,7 @@ resource "cloudipam_service_account_token" "ci" {
 ### Optional
 
 - `expires_in_days` (Number) Lifetime in days, 1 to 365; the server defaults to 90.
+- `renew_before_days` (Number) Replace the token when fewer than this many days are left at the time of a plan. Must be smaller than the lifetime. Leave it out to replace the token only after it has expired.
 
 ### Read-Only
 
@@ -61,4 +67,8 @@ tofu import cloudipam_service_account_token.example 00000000-0000-0000-0000-0000
 
 ## Notes
 
-Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md). The secret is returned once, when OpenTofu creates the token, and is kept in the sensitive `token` attribute of the state; it cannot be recovered after an import. The token cannot be updated: any change replaces it.
+Needs a super admin token. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md). The secret is returned once, when OpenTofu creates the token, and is kept in the sensitive `token` attribute of the state; it cannot be recovered after an import. The token cannot be updated: any change but one of `renew_before_days` replaces it.
+
+[Renew tokens on a schedule](../guides/iam-permissions#renew-tokens-on-a-schedule) shows how to replace a token before it
+expires. For a token that is only needed while OpenTofu runs, use the
+[ephemeral resource](../ephemeral-resources/service_account_token), which keeps it out of the state.

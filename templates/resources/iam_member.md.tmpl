@@ -1,0 +1,43 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "IAM"
+description: |-
+  {{.Description | plainmarkdown | trimspace | prefixlines "  "}}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{.Description | trimspace}}
+
+It manages one entry of a cloudipam [access policy](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/access-model.md).
+
+## Example Usage
+
+{{tffile .ExampleFile}}
+
+{{.SchemaMarkdown | trimspace}}
+{{- if .HasImport}}
+
+## Import
+
+Import with an `import` block:
+
+```terraform
+import {
+  to = cloudipam_iam_member.example
+  id = "stage/00000000-0000-0000-0000-000000000000/roles/ipam.allocator/serviceAccount/11111111-1111-1111-1111-111111111111"
+}
+```
+
+The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) works too:
+
+{{codefile "shell" .ImportFile}}
+{{- end}}
+
+## Notes
+
+The token needs `ipam.iam.getPolicy` and `ipam.iam.setPolicy` on the node, which `roles/ipam.owner` has; a super admin token
+is not needed. See [IAM permissions](../guides/iam-permissions) and [permissions and roles](https://github.com/Nevana/cloudipam/blob/main/docs/reference/permissions-and-roles.md).
+
+A grant that exists already is adopted, and destroying the resource revokes it. Manage each grant in one place only.
+Grants that the deployment sets at the root (`IPAM_MANAGED_IAM`) cannot be changed here.
