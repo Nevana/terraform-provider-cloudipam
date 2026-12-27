@@ -49,13 +49,19 @@ func matches(re *regexp.Regexp, what string, max int) stringCheck {
 var (
 	slugCheck = matches(slugRE, "a lower-case slug (a-z, 0-9 and -, at most 63 characters, starting and ending with a letter or digit)", 63)
 	dnsCheck  = matches(dnsRE, "a lower-case DNS name (labels of a-z, 0-9 and -, at most 253 characters)", 253)
-	cidrCheck = stringCheck{desc: "an IPv4 or IPv6 prefix in canonical form", bad: func(s string) string {
+	uuidRE    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	uuidCheck = matches(uuidRE, "an id (a lower-case UUID)", 36)
+	// domainCheck wants lower case because the server stores domains so.
+	domainCheck = matches(regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`), "a lower-case domain such as example.com", 253)
+	cidrCheck   = stringCheck{desc: "an IPv4 or IPv6 prefix in canonical form", bad: func(s string) string {
 		p, err := netip.ParsePrefix(s)
 		switch {
 		case err != nil:
 			return fmt.Sprintf("%q is not a CIDR such as 10.0.0.0/16 or fd00:10::/48.", s)
 		case p != p.Masked():
 			return fmt.Sprintf("%q has host bits set; use %s.", s, p.Masked())
+		case s != p.String(): // the server stores the canonical form, which would not match the plan
+			return fmt.Sprintf("%q is not in canonical form; use %s.", s, p)
 		}
 		return ""
 	}}
@@ -149,4 +155,19 @@ func (r *genericResource) ConfigValidators(context.Context) []resource.ConfigVal
 		return nil
 	}
 	return []resource.ConfigValidator{cidrXORPrefix{}}
+}
+
+// eachString applies a check to every known element of a set of strings.
+type eachString struct{ check stringCheck }
+
+func (e eachString) Description(context.Context) string         { return "each " + e.check.desc }
+func (e eachString) MarkdownDescription(context.Context) string { return "each " + e.check.desc }
+func (e eachString) ValidateSet(_ context.Context, req validator.SetRequest, resp *validator.SetResponse) {
+	for _, el := range req.ConfigValue.Elements() {
+		if s, ok := el.(types.String); ok && !s.IsNull() && !s.IsUnknown() {
+			if p := e.check.bad(s.ValueString()); p != "" {
+				resp.Diagnostics.AddAttributeError(req.Path, "Invalid value", p)
+			}
+		}
+	}
 }

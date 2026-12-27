@@ -55,6 +55,8 @@ source only to preview free space, for example in an `output`.
 - Changing `prefix_length` to a different length replaces the resource (a new range is allocated, so anything that uses
   the old `cidr` is replaced too). Switching from `prefix_length = 24` to the equal `cidr = "10.0.0.0/24"` is an
   in-place update.
+- A `prefix_length` that comes from a resource which changes in the same run is not known while planning. The plan then
+  shows a replacement, even if the length stays the same. Use a variable or a local value to avoid that.
 - `prefix_length` is never returned by the server. After an import it stays empty, and a configured `prefix_length` that
   matches the imported `cidr` does not cause a replacement.
 - Changing `cidr` updates the object in place; the server refuses a change that would orphan a child or overlap a

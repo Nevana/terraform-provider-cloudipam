@@ -29,7 +29,7 @@ resource "cloudipam_service_account_token" "ci" {
 ### Required
 
 - `name` (String) Token name, at most 128 characters.
-- `service_account_id` (String) The service account that owns the token.
+- `service_account_id` (String) ID of the service account that owns the token.
 
 ### Optional
 

@@ -111,7 +111,7 @@ Read them in this order:
 - `ca_cert_file` (String) Path to a PEM file with the CA that signed the server certificate. Or CLOUDIPAM_CA_CERT. Added to the system roots.
 - `ca_cert_pem` (String) PEM text of the CA that signed the server certificate. Added to the system roots.
 - `insecure` (Boolean) Skip TLS certificate verification. Or CLOUDIPAM_INSECURE=true. WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead.
-- `max_retries` (Number) How often a failed request is retried (network errors, 429, 502, 503, 504; a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After.
+- `max_retries` (Number) How often a failed request is retried (network errors, 502, 503, 504; a POST only on 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After. A 429 does not count: the provider waits until the server accepts the request or the operation times out.
 - `request_timeout` (Number) Timeout of one HTTP request in seconds, 1 to 600. Default 30.
 - `skip_validation` (Boolean) Do not contact the server while configuring the provider (by default it checks the url, the token and the server version). Use it for plans without network access.
 - `token` (String, Sensitive) API token (ipam_t_…). Or CLOUDIPAM_TOKEN.

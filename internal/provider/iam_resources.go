@@ -49,6 +49,16 @@ func set2strings(ctx context.Context, s types.Set, diags *diag.Diagnostics) []st
 	return out
 }
 
+// importUUID imports an object that is identified by a UUID.
+func importUUID(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	id := strings.ToLower(req.ID)
+	if p := uuidCheck.bad(id); p != "" {
+		resp.Diagnostics.AddError("Import failed", p)
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
+}
+
 func jsonStrings(v any) []string {
 	out := []string{}
 	l, _ := v.([]any)
@@ -129,7 +139,7 @@ func (r *roleResource) Create(ctx context.Context, req resource.CreateRequest, r
 	b["name"] = m.Name.ValueString()
 	obj, err := r.c.do(ctx, "POST", "/v1/iam/roles", b, 0)
 	if err != nil {
-		resp.Diagnostics.AddError("Create failed", err.Error())
+		addCreateError(ctx, &resp.Diagnostics, "role", err, resp.State)
 		return
 	}
 	m.fill(obj)
@@ -157,7 +167,7 @@ func (r *roleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
 	obj, err := r.c.do(ctx, "PATCH", rolePath(m.ID.ValueString()), r.body(ctx, m, &resp.Diagnostics), 0)
 	if err != nil {
-		resp.Diagnostics.AddError("Update failed", err.Error())
+		addError(ctx, &resp.Diagnostics, "Update failed", err, resp.State)
 		return
 	}
 	m.fill(obj)
@@ -175,6 +185,10 @@ func (r *roleResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 // ImportState takes `roles/custom.<name>`, `custom.<name>` or just the name.
 func (r *roleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	name := strings.TrimPrefix(strings.TrimPrefix(req.ID, "roles/"), "custom.")
+	if !roleName.MatchString(name) {
+		resp.Diagnostics.AddError("Import failed", fmt.Sprintf("%q is not the id of a custom role, such as roles/custom.reader.", req.ID))
+		return
+	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), "roles/custom."+name)...)
 }
 
@@ -235,7 +249,11 @@ func (r *groupResource) write(ctx context.Context, method, p string, plan tfsdk.
 	}
 	obj, err := r.c.do(ctx, method, p, r.body(ctx, m, diags), 0)
 	if err != nil {
-		diags.AddError("Write failed", err.Error())
+		if method == "POST" {
+			addCreateError(ctx, diags, "group", err, *st)
+		} else {
+			addError(ctx, diags, "Update failed", err, *st)
+		}
 		return
 	}
 	m.fill(obj)
@@ -277,7 +295,7 @@ func (r *groupResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 }
 
 func (r *groupResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	importUUID(ctx, req, resp)
 }
 
 // ── cloudipam_service_account ───────────────────────────────────────────────
@@ -321,13 +339,20 @@ func (r *saResource) Create(ctx context.Context, req resource.CreateRequest, res
 		return
 	}
 	obj, err := r.c.do(ctx, "POST", "/v1/iam/service-accounts", map[string]any{"name": m.Name.ValueString()}, 0)
-	if err == nil && m.Disabled.ValueBool() { // created enabled; disable in a second request
-		var rev float64
-		rev, _ = obj["revision"].(float64)
-		obj, err = r.c.do(ctx, "PATCH", "/v1/iam/service-accounts/"+url.PathEscape(fmt.Sprint(obj["id"])), map[string]any{"disabled": true}, int64(rev))
-	}
 	if err != nil {
-		resp.Diagnostics.AddError("Create failed", err.Error())
+		addCreateError(ctx, &resp.Diagnostics, "service_account", err, resp.State)
+		return
+	}
+	disable := m.Disabled.ValueBool()
+	m.fill(obj)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...) // now, so that the account is not lost if the next request fails
+	if !disable {
+		return
+	}
+	obj, err = r.c.do(ctx, "PATCH", "/v1/iam/service-accounts/"+url.PathEscape(m.ID.ValueString()), map[string]any{"disabled": true}, m.Revision.ValueInt64())
+	if err != nil {
+		resp.Diagnostics.AddError("The service account was created but could not be disabled",
+			"It is enabled. The next apply replaces it.\n"+err.Error())
 		return
 	}
 	m.fill(obj)
@@ -360,7 +385,7 @@ func (r *saResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	obj, err := r.c.do(ctx, "PATCH", "/v1/iam/service-accounts/"+url.PathEscape(old.ID.ValueString()),
 		map[string]any{"disabled": m.Disabled.ValueBool()}, old.Revision.ValueInt64())
 	if err != nil {
-		resp.Diagnostics.AddError("Update failed", err.Error())
+		addError(ctx, &resp.Diagnostics, "Update failed", err, resp.State)
 		return
 	}
 	m.fill(obj)
@@ -376,7 +401,7 @@ func (r *saResource) Delete(ctx context.Context, req resource.DeleteRequest, res
 }
 
 func (r *saResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+	importUUID(ctx, req, resp)
 }
 
 // ── cloudipam_service_account_token ─────────────────────────────────────────
@@ -401,7 +426,7 @@ func (r *tokenResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 		"in the OpenTofu state (marked sensitive): protect the state. A token that expired or was revoked is removed from the state, so the next " +
 		"apply creates a new one. Every argument forces a new token. Needs a super admin token.", Attributes: map[string]schema.Attribute{
 		"id":                 schema.StringAttribute{Computed: true, PlanModifiers: idPlan, Description: "Token id."},
-		"service_account_id": schema.StringAttribute{Required: true, PlanModifiers: replace, Description: "The service account that owns the token."},
+		"service_account_id": schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{uuidCheck}, Description: "ID of the service account that owns the token."},
 		"name":               schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{lengthAtMost(128)}, Description: "Token name, at most 128 characters."},
 		"expires_in_days": schema.Int64Attribute{Optional: true, Description: "Lifetime in days, 1 to 365; the server defaults to 90.",
 			PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()}},
@@ -422,7 +447,7 @@ func (r *tokenResource) Create(ctx context.Context, req resource.CreateRequest, 
 	}
 	obj, err := r.c.do(ctx, "POST", "/v1/iam/service-accounts/"+url.PathEscape(m.ServiceAccountID.ValueString())+"/tokens", body, 0)
 	if err != nil {
-		resp.Diagnostics.AddError("Create failed", err.Error())
+		addCreateError(ctx, &resp.Diagnostics, "service_account_token", err, resp.State)
 		return
 	}
 	m.ID, m.Token, m.ExpiresAt = str(obj, "id"), str(obj, "token"), str(obj, "expires_at")
@@ -468,7 +493,7 @@ func (r *tokenResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 // ImportState takes `<service account id>/<token id>`; the secret cannot be recovered, so token stays empty.
 func (r *tokenResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	sa, id, ok := strings.Cut(req.ID, "/")
-	if !ok || sa == "" || id == "" {
+	if !ok || !uuidRE.MatchString(sa) || !uuidRE.MatchString(id) {
 		resp.Diagnostics.AddError("Invalid import ID", `Use "<service account id>/<token id>".`)
 		return
 	}

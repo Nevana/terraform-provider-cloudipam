@@ -22,7 +22,13 @@ type fakeIPAM struct {
 	objs  map[string]map[string]any
 	reqs  []fakeReq
 	next  int
+	// readable makes the server answer like it does to a token that is not a super admin: 403 for a missing object, and
+	// readable tells test-permissions on which parents (kind and id) the token may read. nil means super admin.
+	readable map[string]bool
 }
+
+// fakeID is the nth id: the provider refuses ids that are not UUIDs.
+func fakeID(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
 
 type fakeReq struct {
 	Method, URI, IfMatch string
@@ -64,6 +70,14 @@ func newFake(t *testing.T) *fakeIPAM {
 		switch p := r.URL.Path; {
 		case p == "/v1/settings":
 			f.settings(r, body, reply)
+			return
+		case p == "/v1/iam/test-permissions":
+			res := body["resource"].(map[string]any)
+			granted := []any{}
+			if id, _ := res["id"].(string); f.readable[res["kind"].(string)+id] {
+				granted = body["permissions"].([]any)
+			}
+			reply(200, map[string]any{"permissions": granted})
 			return
 		case strings.HasPrefix(p, "/v1/iam/"):
 			f.iam(r, body, reply)
@@ -108,6 +122,9 @@ func newFake(t *testing.T) *fakeIPAM {
 					}
 				}
 				reply(200, map[string]any{"items": items})
+			case rt.create && r.Method == "POST" && body["name"] == "refused":
+				reply(422, map[string]any{"title": "Request failed validation", "detail": "request failed validation", "code": "VALIDATION_FAILED",
+					"errors": []any{map[string]any{"field": "labels.team", "message": "is not allowed"}}})
 			case rt.create && r.Method == "POST":
 				parent := ""
 				if len(m) > 1 {
@@ -131,7 +148,7 @@ func newFake(t *testing.T) *fakeIPAM {
 
 func (f *fakeIPAM) create(s spec, parent string, body map[string]any) map[string]any {
 	f.next++
-	o := map[string]any{"_type": s.typeName, "id": fmt.Sprintf("id-%d", f.next), "revision": 1, "description": "", "labels": map[string]any{}}
+	o := map[string]any{"_type": s.typeName, "id": fakeID(f.next), "revision": 1, "description": "", "labels": map[string]any{}}
 	if s.parent != "" {
 		o[s.parent] = parent
 	}
@@ -170,6 +187,10 @@ func (f *fakeIPAM) create(s spec, parent string, body map[string]any) map[string
 func (f *fakeIPAM) item(r *http.Request, s spec, id string, body map[string]any, reply func(int, any)) {
 	o, ok := f.objs[id]
 	if !ok {
+		if f.readable != nil {
+			reply(403, map[string]any{"title": "Permission denied", "code": "PERMISSION_DENIED"})
+			return
+		}
 		reply(404, map[string]any{"detail": "not found"})
 		return
 	}
@@ -241,7 +262,7 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 		case sa == nil:
 			reply(404, nil)
 		case len(parts) == 3 && r.Method == "POST":
-			id := fmt.Sprintf("t-%d", f.next)
+			id := fakeID(f.next)
 			o := map[string]any{"id": id, "name": body["name"], "expires_at": "2030-01-01T00:00:00Z", "sa": parts[1]}
 			f.objs["token:"+id] = o
 			out := map[string]any{"id": id, "name": body["name"], "expires_at": o["expires_at"], "token": "ipam_t_secret" + id}
@@ -268,7 +289,7 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 		for k, v := range body {
 			o[k] = v
 		}
-		key := fmt.Sprintf("g-%d", f.next)
+		key := fakeID(f.next)
 		switch kind {
 		case "role":
 			key = fmt.Sprint(body["name"])
@@ -339,7 +360,8 @@ func orEmpty(v any) any {
 func (f *fakeIPAM) settings(r *http.Request, body map[string]any, reply func(int, any)) {
 	o := f.objs["settings"]
 	if o == nil {
-		o = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "protect_new_blocks": true, "elastic_index": "cloudipam-audit"}
+		o = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "protect_new_blocks": true, "elastic_index": "cloudipam-audit",
+			"alertmanager_url": nil, "splunk_index": nil, "dashboard_default_layout": nil}
 		f.objs["settings"] = o
 	}
 	if r.Method == "PATCH" {

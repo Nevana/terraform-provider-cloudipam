@@ -24,3 +24,14 @@ the next run (schema version 1); no `tofu state` commands are needed.
 - The provider now contacts the server when it is configured (`/healthz` and `/v1/auth/me`) and fails with a clear
   message for a wrong `url`, a rejected token or a server older than 0.1.0. For plans without network access set
   `skip_validation = true` in the provider block.
+
+## Stricter checks after 0.1.0-alpha.1
+
+- `cidr` must be written in canonical form, for example `fd00:10::/48` instead of `FD00:0010::/48`, and
+  `allowed_domains` in lower case. Other spellings used to fail during the apply; now the plan names the right one.
+- Parent ids must be UUIDs. Import with an id or a name path; anything else is refused.
+- The provider no longer follows redirects. Set `url` to the address that answers, usually the one with `https://`.
+- `cloudipam_settings` needs a super admin token for reading too. With other tokens it used to report hidden settings
+  as `0`.
+- `max_retries` no longer limits how often a request is repeated after a `429`. The provider waits until the server
+  accepts it, for at most 20 minutes or the time in the `timeouts` block.

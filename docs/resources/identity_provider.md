@@ -2,12 +2,12 @@
 page_title: "cloudipam_identity_provider Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. The client secret is never stored: client_secret_env names an environment variable on the cloudipam server.
+    A sign-in provider (Google, Entra ID, Okta, Auth0, Keycloak, GitLab or generic OIDC). Needs a super admin token. The client secret is never stored: client_secret_env names an environment variable on the cloudipam server.
 ---
 
 # cloudipam_identity_provider (Resource)
 
-A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. The client secret is never stored: `client_secret_env` names an environment variable on the cloudipam server.
+A sign-in provider (Google, Entra ID, Okta, Auth0, Keycloak, GitLab or generic OIDC). Needs a super admin token. The client secret is never stored: `client_secret_env` names an environment variable on the cloudipam server.
 
 It manages a cloudipam [identity provider](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/configure-sign-in.md) for sign-in.
 
@@ -33,15 +33,15 @@ resource "cloudipam_identity_provider" "google" {
 - `client_secret_env` (String) Name of the server environment variable that holds the client secret, e.g. `IPAM_OIDC_GOOGLE_SECRET`.
 - `display_name` (String) Name shown on the sign-in page, at most 128 characters.
 - `id` (String) Provider id (a slug) and import ID. Changing it replaces the provider.
-- `kind` (String) `google`, `entra` or `oidc`. Changing it replaces the provider.
+- `kind` (String) `google`, `entra`, `okta`, `auth0`, `keycloak`, `gitlab` or `oidc`; the server allows one provider of each kind. Changing it replaces the provider.
 
 ### Optional
 
-- `allowed_domains` (Set of String) E-mail domains that may sign in; empty allows all.
+- `allowed_domains` (Set of String) E-mail domains that may sign in, in lower case; empty allows all.
 - `auto_provision` (Boolean) Create users on first sign-in. Off means users must be pre-provisioned.
 - `enabled` (Boolean) Whether users can sign in with this provider.
 - `groups_claim` (String) Token claim that lists the user's groups.
-- `issuer` (String) Issuer URL; required for `oidc` (https), fixed for the other kinds.
+- `issuer` (String) Issuer URL (https); required for `okta`, `auth0`, `keycloak` and `oidc`. `gitlab` defaults to `https://gitlab.com`; the server knows the one of `google` and `entra`.
 - `tenant_id` (String) Tenant id; required for `entra`.
 
 ### Read-Only

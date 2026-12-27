@@ -27,17 +27,17 @@ resource "cloudipam_stage" "prod" {
 
 ### Required
 
-- `block_id` (String) ID of the parent; changing it replaces the resource.
+- `block_id` (String) ID of the parent (a lower-case UUID); changing it replaces the resource.
 - `stage_type` (String) Stage type slug, for example `dev` or `prod`. Must exist on the server.
 
 ### Optional
 
-- `cidr` (String) Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
+- `cidr` (String) Address range in CIDR notation, IPv6 in its shortest lower-case form. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
 - `deletion_protection` (Boolean) Refuse deletion while true. Blocks follow the server's `protect_new_blocks` setting by default.
 - `description` (String) Free-text description.
 - `labels` (Map of String) Key-value labels.
 - `name` (String) Name, unique among its siblings.
-- `prefix_length` (Number) Prefix length to allocate; mutually exclusive with cidr. Not returned by the server.
+- `prefix_length` (Number) Prefix length to allocate; mutually exclusive with cidr. Not returned by the server. A different length replaces the resource, and so does one that is only known after the apply.
 - `recursive_delete` (Boolean) Delete children with the node. Off by default.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 

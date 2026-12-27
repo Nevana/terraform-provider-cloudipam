@@ -33,7 +33,7 @@ output "app_cidr" { value = data.cloudipam_subnetwork.app.cidr }
 
 ### Read-Only
 
-- `cidr` (String) Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
+- `cidr` (String) Address range in CIDR notation, IPv6 in its shortest lower-case form. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
 - `cloud_ref` (String) Identifier of the cloud network object that uses this subnetwork.
 - `description` (String) Free-text description.
 - `labels` (Map of String) Key-value labels.

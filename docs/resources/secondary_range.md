@@ -27,10 +27,10 @@ resource "cloudipam_secondary_range" "pods" {
 
 ### Required
 
-- `cidr` (String) Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
+- `cidr` (String) Address range in CIDR notation, IPv6 in its shortest lower-case form. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
 - `kind` (String) Kind of secondary range, for example `pods` or `services`.
 - `name` (String) Name, unique among its siblings.
-- `subnetwork_id` (String) ID of the parent; changing it replaces the resource.
+- `subnetwork_id` (String) ID of the parent (a lower-case UUID); changing it replaces the resource.
 
 ### Optional
 

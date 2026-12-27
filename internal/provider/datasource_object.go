@@ -91,7 +91,7 @@ func (d *objectData) Read(ctx context.Context, req datasource.ReadRequest, resp 
 	var err error
 	switch {
 	case id.ValueString() != "":
-		obj, err = d.c.do(ctx, "GET", fmt.Sprintf(d.spec.itemPath, url.PathEscape(id.ValueString())), nil, 0)
+		obj, err = d.c.do(ctx, "GET", d.spec.item(id.ValueString()), nil, 0)
 		if err == errNotFound {
 			resp.Diagnostics.AddError("Not found", fmt.Sprintf("No %s with id %q.", d.spec.typeName, id.ValueString()))
 			return
@@ -123,10 +123,7 @@ func findByKey(ctx context.Context, c *client, s spec, parent, key string) (map[
 	if s.idField != "" {
 		keyField = s.idField
 	}
-	base := s.createPath
-	if s.parent != "" {
-		base = fmt.Sprintf(base, url.PathEscape(parent))
-	}
+	base := s.children(parent)
 	var found []map[string]any
 	for cursor := ""; ; {
 		p := base + "?limit=500"

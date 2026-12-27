@@ -48,7 +48,7 @@ func TestClientErrors(t *testing.T) {
 	if _, err := c.do(ctx, "GET", "/stale", nil, 0); err != errStale {
 		t.Fatalf("412: %v", err)
 	}
-	if _, err := c.do(ctx, "GET", "/x", nil, 0); err == nil || err.Error() != "409 OVERLAP: Conflict overlaps 10.0.0.0/8" {
+	if _, err := c.do(ctx, "GET", "/x", nil, 0); err == nil || err.Error() != "409 OVERLAP: Conflict: overlaps 10.0.0.0/8" {
 		t.Fatalf("problem: %v", err)
 	}
 }

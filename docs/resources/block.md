@@ -26,9 +26,9 @@ resource "cloudipam_block" "main" {
 
 ### Required
 
-- `cidr` (String) Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
+- `cidr` (String) Address range in CIDR notation, IPv6 in its shortest lower-case form. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.
 - `name` (String) Name, unique among its siblings.
-- `org_id` (String) ID of the parent; changing it replaces the resource.
+- `org_id` (String) ID of the parent (a lower-case UUID); changing it replaces the resource.
 
 ### Optional
 
