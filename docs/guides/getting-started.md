@@ -16,7 +16,7 @@ access until you grant it a role. Create one with a configuration of its own, wh
 ```terraform
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.2" }
   }
 }
 
@@ -63,7 +63,7 @@ schedule.
 ```terraform
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.2" }
   }
 }
 

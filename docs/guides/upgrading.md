@@ -25,7 +25,7 @@ the next run (schema version 1); no `tofu state` commands are needed.
   message for a wrong `url`, a rejected token or a server older than 0.1.0. For plans without network access set
   `skip_validation = true` in the provider block.
 
-## Stricter checks after 0.1.0-alpha.1
+## Stricter checks in 0.1.0-alpha.2
 
 - `cidr` must be written in canonical form, for example `fd00:10::/48` instead of `FD00:0010::/48`, and
   `allowed_domains` in lower case. Other spellings used to fail during the apply; now the plan names the right one.
@@ -36,7 +36,7 @@ the next run (schema version 1); no `tofu state` commands are needed.
 - `max_retries` no longer limits how often a request is repeated after a `429`. The provider waits until the server
   accepts it, for at most 20 minutes or the time in the `timeouts` block.
 
-## New attributes after 0.1.0-alpha.1
+## New attributes in 0.1.0-alpha.2
 
 - `cloudipam_group` shows the mappings to groups of identity providers in `mappings`. Existing states load without
   changes, and mappings you made elsewhere stay until you add `mappings` to the configuration.

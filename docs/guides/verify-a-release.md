@@ -7,8 +7,8 @@ description: |-
 # Verify a release
 
 The provider handles API tokens, so check that what you install was built by the release workflow of
-[this repository](https://github.com/Nevana/terraform-provider-cloudipam). Signatures and attestations exist for versions
-after 0.1.0-alpha.1. In all commands, replace `<version>` with the version you install.
+[this repository](https://github.com/Nevana/terraform-provider-cloudipam). Signatures and attestations exist since
+0.1.0-alpha.2. In all commands, replace `<version>` with the version you install.
 
 ## The package on ghcr.io
 
