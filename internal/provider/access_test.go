@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
-	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 )
 
 func unit(t *testing.T, steps ...resource.TestStep) {
@@ -389,9 +388,9 @@ func TestUnitEphemeralToken(t *testing.T) {
 		f.keepTokens = refused
 		f.objs["sa:"+fakeID(60)] = map[string]any{"id": fakeID(60), "name": "sa-ci", "disabled": false}
 		resource.UnitTest(t, resource.TestCase{
-			TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
+			TerraformVersionChecks:   ephemeralTools,
 			ProtoV6ProviderFactories: factories,
-			Steps: []resource.TestStep{{ExpectNonEmptyPlan: opensCount, Config: `
+			Steps: []resource.TestStep{{Config: `
 ephemeral "cloudipam_service_account_token" "run" {
   service_account_id = "` + fakeID(60) + `"
 }

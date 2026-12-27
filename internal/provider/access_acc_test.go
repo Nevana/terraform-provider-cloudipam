@@ -222,9 +222,9 @@ resource "cloudipam_service_account" "sa" {
   name = "sa-tfacc-ephemeral"
 }`
 	resource.Test(t, resource.TestCase{
-		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
+		TerraformVersionChecks:   ephemeralTools,
 		ProtoV6ProviderFactories: factories,
-		Steps: []resource.TestStep{{Config: base}, {ExpectNonEmptyPlan: opensCount, Config: base + `
+		Steps: []resource.TestStep{{Config: base}, {Config: base + `
 ephemeral "cloudipam_service_account_token" "run" {
   service_account_id = cloudipam_service_account.sa.id
 }
@@ -240,6 +240,6 @@ ephemeral "cloudipam_service_account_token" "run" {
 	})
 }
 
-// opensCount: OpenTofu lists an opened ephemeral resource among the changes of a plan, which the test framework takes
-// for a change.
-var opensCount = os.Getenv("TF_ACC_PROVIDER_HOST") == "registry.opentofu.org"
+// ephemeralTools: OpenTofu 1.11 has ephemeral resources too, but lists an opened one among the changes of a plan, which
+// the test framework takes for a change.
+var ephemeralTools = []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_12_0)}
