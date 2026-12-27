@@ -6,13 +6,15 @@ on:
   push:
     tags: ['[0-9]+.[0-9]+.[0-9]+*']
 
-permissions:
-  contents: write
-  packages: write
+permissions: {}
 
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release
+      id-token: write # the identity the attestations are signed with
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -25,6 +27,10 @@ jobs:
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.PASSPHRASE }}
+      - name: export the public key
+        env:
+          FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
+        run: gpg --batch --armor --export "$FINGERPRINT" > "$RUNNER_TEMP/release-key.asc" && test -s "$RUNNER_TEMP/release-key.asc"
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
           # Without a notes file for the tag, goreleaser lists the commits.
@@ -32,8 +38,40 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
+          RELEASE_KEY: ${{ runner.temp }}/release-key.asc
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/*_SHA256SUMS
+            ${{ runner.temp }}/release-key.asc
+  verify:
+    # Checks what users download, the way the guide "Verify a release" says.
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY"
+          prefix="terraform-provider-cloudipam_${VERSION}_"
+          for f in "$prefix"*.zip "${prefix}SHA256SUMS" "${prefix}release-key.asc"; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
+          gpg --import "${prefix}release-key.asc"
+          gpg --verify "${prefix}SHA256SUMS.sig" "${prefix}SHA256SUMS"
+          sha256sum --check --ignore-missing "${prefix}SHA256SUMS"
   oci:
     needs: goreleaser
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     uses: ./.github/workflows/oci.yml
     with:
       version: ${{ github.ref_name }}
