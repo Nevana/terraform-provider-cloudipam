@@ -56,6 +56,7 @@ jobs:
       - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.15.0
+      - run: scripts/newest-version_test.sh
   vulncheck:
     runs-on: ubuntu-latest
     steps:
@@ -74,23 +75,24 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   acceptance:
-    # Runs the TF_ACC tests against a real cloudipam, on the same tool versions as the test job. Pull requests use
-    # the pinned server version; the nightly run uses the newest published one.
-    name: acceptance (${{ matrix.tool }} ${{ matrix.version }})
+    # Runs the TF_ACC tests against a real cloudipam: every tool version of the test job with the oldest supported
+    # server, and the newest tools with the newest published server.
+    name: acceptance (${{ matrix.tool }} ${{ matrix.version }}, ${{ matrix.server }} server)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: # the same as the test job
+      matrix:
         include:
-          - { tool: tofu, version: "1.6.3" }
-          - { tool: tofu, version: latest }
-          - { tool: terraform, version: "1.8.5" }
-          - { tool: terraform, version: latest }
+          - { tool: tofu, version: "1.6.3", server: oldest }
+          - { tool: tofu, version: latest, server: oldest }
+          - { tool: terraform, version: "1.8.5", server: oldest }
+          - { tool: terraform, version: latest, server: oldest }
+          - { tool: tofu, version: latest, server: newest }
+          - { tool: terraform, version: latest, server: newest }
     permissions:
       contents: read
       packages: read
     env:
-      IPAM_PINNED: "0.1.0-alpha.1"
       IPAM_PORT: "18080"
     services:
       db:
@@ -122,15 +124,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TOOL: ${{ matrix.tool }}
+          SERVER: ${{ matrix.server }}
         run: |
           set -euo pipefail
-          tag="$IPAM_PINNED"
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+          # the version the docs promise under "Supported versions"
+          tag=$(sed -n 's/^| cloudipam server | \([0-9][0-9A-Za-z.-]*\) or newer.*/\1/p' templates/index.md.tmpl)
+          if [ "$SERVER" = newest ]; then
             reg=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?scope=repository:nevana/cloudipam:pull" | jq -r .token)
-            tag=$(curl -fsS -H "Authorization: Bearer $reg" https://ghcr.io/v2/nevana/cloudipam/tags/list \
-              | jq -r '.tags[]' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+' | grep -v dev | sort -V | tail -1)
+            tag=$(curl -fsS -H "Authorization: Bearer $reg" "https://ghcr.io/v2/nevana/cloudipam/tags/list?n=1000" \
+              | jq -r '.tags[]' | scripts/newest-version.sh)
           fi
-          echo "cloudipam $tag"
+          [ -n "$tag" ] || { echo "::error::no cloudipam version found"; exit 1; }
+          echo "cloudipam $tag ($SERVER)" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker run -d --name ipam --network host \
             -e IPAM_DATABASE_URL='postgres://ipam:ipam@127.0.0.1:5432/ipam?sslmode=disable' \

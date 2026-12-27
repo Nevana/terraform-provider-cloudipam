@@ -114,6 +114,7 @@ Pass `cloudipam_subnetwork.app.cidr` to your cloud subnet, for example to `cidr_
 | [Allocating with prefix_length](docs/guides/allocating-with-prefix-length.md) | How the server picks a range and when it changes |
 | [Importing an existing hierarchy](docs/guides/importing-an-existing-hierarchy.md) | Adopt what is already in cloudipam |
 | [IAM permissions](docs/guides/iam-permissions.md) | The role each resource needs |
+| [Verify a release](docs/guides/verify-a-release.md) | Check that a download comes from this repository |
 | [Resources](docs/resources) and [data sources](docs/data-sources) | Every argument and attribute, with examples |
 
 ## Build from source

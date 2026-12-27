@@ -28,4 +28,6 @@ signs:
     args: ["--batch", "--local-user", "{{ .Env.GPG_FINGERPRINT }}", "--output", "${signature}", "--detach-sign", "${artifact}"]
 release:
   prerelease: auto # 0.1.0-alpha.1 is a pre-release, not the latest release
-  extra_files: [{ glob: terraform-registry-manifest.json, name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json" }]
+  extra_files:
+    - { glob: terraform-registry-manifest.json, name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json" }
+    - { glob: "{{ .Env.RELEASE_KEY }}", name_template: "{{ .ProjectName }}_{{ .Version }}_release-key.asc" } # the public GPG key

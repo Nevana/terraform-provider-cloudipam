@@ -40,7 +40,8 @@ make lint-docs # tofu fmt -check on examples/ and markdownlint on the hand-writt
 Unit tests run against an in-memory fake server (`internal/provider/fake_test.go`). Anything that depends on how the
 real server behaves also needs an acceptance test.
 
-Acceptance tests run in CI against a live cloudipam for every pull request, plus a nightly run against the newest release.
+Acceptance tests run in CI against a live cloudipam for every pull request, plus a nightly run. They use the
+oldest supported server, which CI reads from "Supported versions" in `templates/index.md.tmpl`, and the newest release.
 
 ## Documentation
 
