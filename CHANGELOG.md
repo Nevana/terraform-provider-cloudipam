@@ -35,8 +35,8 @@ BUG FIXES:
   ([#22](https://github.com/Nevana/terraform-provider-cloudipam/issues/22)).
 * resource/cloudipam_settings: Settings that the server hides or does not know are no longer read as `0` or `false`
   ([#23](https://github.com/Nevana/terraform-provider-cloudipam/issues/23)).
-* resource/cloudipam_service_account: Keep the account in the state when disabling it fails. All resources: explain what to
-  do when the answer to a create is lost ([#24](https://github.com/Nevana/terraform-provider-cloudipam/issues/24)).
+* resource/cloudipam_service_account: Keep the account in the state when disabling it fails. All resources: explain what
+  to do when the answer to a create is lost ([#24](https://github.com/Nevana/terraform-provider-cloudipam/issues/24)).
 * Ids are checked and escaped before they become part of a request
   ([#25](https://github.com/Nevana/terraform-provider-cloudipam/issues/25)).
 
