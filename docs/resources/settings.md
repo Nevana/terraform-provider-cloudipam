@@ -2,12 +2,12 @@
 page_title: "cloudipam_settings Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    The global settings of cloudipam (a single object). Needs an admin token. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (IPAM_MANAGED_SETTINGS) cannot be changed here.
+    The global settings of cloudipam (a single object). Needs a super admin token. A setting that is left out keeps the server's value. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (IPAM_MANAGED_SETTINGS) cannot be changed here.
 ---
 
 # cloudipam_settings (Resource)
 
-The global settings of cloudipam (a single object). Needs an admin token. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (`IPAM_MANAGED_SETTINGS`) cannot be changed here.
+The global settings of cloudipam (a single object). Needs a super admin token. A setting that is left out keeps the server's value. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (`IPAM_MANAGED_SETTINGS`) cannot be changed here.
 
 It manages the global settings of cloudipam. There is one settings object, so declare this resource once.
 
@@ -26,20 +26,22 @@ resource "cloudipam_settings" "this" {
 ### Optional
 
 - `alert_eval_interval_seconds` (Number) Seconds between alert evaluations (10 to 3600).
-- `alertmanager_url` (String) Base URL of an Alertmanager to push alerts to.
+- `alertmanager_url` (String) Base URL of an Alertmanager to push alerts to. An empty string clears it.
 - `audit_retention_days` (Number) Days to keep audit events; 0 keeps them forever.
 - `capacity_exhaustion_alert_days` (Number) Warn when a block or stage is forecast to be full within this many days; 0 turns it off.
-- `elastic_api_key_env` (String) Name of the server variable holding the Elastic API key (`IPAM_LOG_EXPORT_...`).
+- `dashboard_default_layout` (String) Dashboard of users who have not arranged their own: a JSON list of panels, each with `panel`, `x`, `y`, `w` and `h`. Write it with `jsonencode`. An empty string restores the built-in layout.
+- `elastic_api_key_env` (String) Name of the server variable holding the Elastic API key (`IPAM_LOG_EXPORT_...`). An empty string clears it.
 - `elastic_index` (String) Elastic index or data stream.
-- `elastic_url` (String) Base URL of Elasticsearch for the audit log export.
+- `elastic_url` (String) Base URL of Elasticsearch for the audit log export. An empty string clears it.
+- `invite_valid_hours` (Number) Hours an invitation by mail is valid (1 to 720). Needs a cloudipam newer than 0.1.0-alpha.5.
 - `log_export_batch_size` (Number) Audit events per request to a sink (1 to 5000).
 - `log_export_interval_seconds` (Number) Seconds between export rounds (1 to 3600).
 - `protect_new_blocks` (Boolean) New blocks get deletion protection unless the create request says otherwise.
 - `require_mfa_local_admins` (Boolean) Local super admins must set up two-factor sign-in before using anything else.
-- `splunk_hec_url` (String) Splunk HTTP Event Collector base URL for the audit log export.
-- `splunk_index` (String) Splunk index; leave out for the token's default.
+- `splunk_hec_url` (String) Splunk HTTP Event Collector base URL for the audit log export. An empty string clears it.
+- `splunk_index` (String) Splunk index. An empty string clears it, which means the token's default.
 - `splunk_sourcetype` (String) Splunk sourcetype.
-- `splunk_token_env` (String) Name of the server variable holding the HEC token (`IPAM_LOG_EXPORT_...`).
+- `splunk_token_env` (String) Name of the server variable holding the HEC token (`IPAM_LOG_EXPORT_...`). An empty string clears it.
 - `trash_retention_days` (Number) Days a deleted org, block or stage can be restored; 0 deletes at once.
 - `utilization_critical_threshold` (Number) Share that raises a critical alert; greater than the warning threshold, at most 1.
 - `utilization_warning_threshold` (Number) Share (0 to 1, exclusive) of used addresses that raises a warning.

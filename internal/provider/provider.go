@@ -7,9 +7,11 @@ import (
 	"crypto/x509"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -40,8 +42,9 @@ func (p *ipamProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 			"Or CLOUDIPAM_CA_CERT. Added to the system roots."},
 		"ca_cert_pem":     schema.StringAttribute{Optional: true, Description: "PEM text of the CA that signed the server certificate. Added to the system roots."},
 		"request_timeout": schema.Int64Attribute{Optional: true, Description: "Timeout of one HTTP request in seconds, 1 to 600. Default 30."},
-		"max_retries": schema.Int64Attribute{Optional: true, Description: "How often a failed request is retried (network errors, 429, 502, 503, 504; " +
-			"a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After."},
+		"max_retries": schema.Int64Attribute{Optional: true, Description: "How often a failed request is retried (network errors, 502, 503, 504; " +
+			"a POST only on 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After. A 429 does not count: the provider waits " +
+			"until the server accepts the request or the operation times out."},
 		"skip_validation": schema.BoolAttribute{Optional: true, Description: "Do not contact the server while configuring the provider " +
 			"(by default it checks the url, the token and the server version). Use it for plans without network access."},
 		"insecure": schema.BoolAttribute{Optional: true, Description: "Skip TLS certificate verification. Or CLOUDIPAM_INSECURE=true. " +
@@ -98,9 +101,14 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 		resp.Diagnostics.AddError("Missing configuration", "Set url and token, or CLOUDIPAM_URL and CLOUDIPAM_TOKEN.")
 		return
 	}
-	if pu, err := url.Parse(u); err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" {
+	pu, err := url.Parse(u)
+	if err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" {
 		resp.Diagnostics.AddAttributeError(path.Root("url"), "Invalid url", "url must start with http:// or https:// and include a host.")
 		return
+	}
+	if pu.Scheme == "http" && !loopback(pu.Hostname()) {
+		resp.Diagnostics.AddAttributeWarning(path.Root("url"), "The token is sent unencrypted",
+			"url uses http://, so everyone on the network path can read the API token. Use https://.")
 	}
 	insecure := cfg.Insecure.ValueBool()
 	if cfg.Insecure.IsNull() {
@@ -126,6 +134,12 @@ func (p *ipamProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 		}
 	}
 	resp.ResourceData, resp.DataSourceData = c, c
+}
+
+// loopback reports whether host is this machine, where http:// is fine.
+func loopback(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback() || host == "localhost" || strings.HasSuffix(host, ".localhost")
 }
 
 // transport builds the HTTP transport; with no CA and no insecure it is a plain default.
