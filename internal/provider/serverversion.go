@@ -33,7 +33,10 @@ func checkServer(ctx context.Context, c *client) (attrName string, err error) {
 		return "url", fmt.Errorf("cannot reach cloudipam at %s: %w", c.url, err)
 	}
 	if _, err := c.do(ctx, "GET", "/v1/auth/me", nil, 0); err != nil {
-		return "token", fmt.Errorf("the server rejected the token: %w", err)
+		if hasStatus(err, 401, 403) {
+			return "token", fmt.Errorf("the server rejected the token: %w", err)
+		}
+		return "url", fmt.Errorf("cannot check the token at %s: %w", c.url, err)
 	}
 	s, _ := health["version"].(string)
 	if v, ok := parseVersion(s); ok && (v[0] < minServerVersion[0] || v[0] == minServerVersion[0] &&

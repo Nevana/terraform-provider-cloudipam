@@ -9,7 +9,7 @@ description: |-
 The provider manages [cloudipam](https://github.com/Nevana/cloudipam), a self-hosted IP address manager, as code. It maps
 the [hierarchy](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy) of orgs, blocks,
 stages, subnetworks and secondary ranges to resources, reads existing nodes and free ranges with data sources, and
-manages the catalog and IAM objects. Allocate with `prefix_length` and the server picks a free range; the database
+manages the catalog, users, groups, access rights and notifications. Allocate with `prefix_length` and the server picks a free range; the database
 enforces overlap and containment.
 
 ## Example Usage
@@ -85,7 +85,7 @@ Set `url` and `token`, or the environment variables `CLOUDIPAM_URL` and `CLOUDIP
 | Component | Version |
 | --- | --- |
 | cloudipam server | 0.1.0-alpha.1 or newer; checked when the provider is configured |
-| OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10 |
+| OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10, the ephemeral resource 1.11 |
 
 ## Debugging
 
@@ -112,7 +112,7 @@ Read them in this order:
 - `ca_cert_file` (String) Path to a PEM file with the CA that signed the server certificate. Or CLOUDIPAM_CA_CERT. Added to the system roots.
 - `ca_cert_pem` (String) PEM text of the CA that signed the server certificate. Added to the system roots.
 - `insecure` (Boolean) Skip TLS certificate verification. Or CLOUDIPAM_INSECURE=true. WARNING: this removes protection against man-in-the-middle attacks and exposes the token; use a CA instead.
-- `max_retries` (Number) How often a failed request is retried (network errors, 429, 502, 503, 504; a POST only on 429 and 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After.
+- `max_retries` (Number) How often a failed request is retried (network errors, 502, 503, 504; a POST only on 503), 0 to 10. Default 3. Waits grow exponentially and honour Retry-After. A 429 does not count: the provider waits until the server accepts the request or the operation times out.
 - `request_timeout` (Number) Timeout of one HTTP request in seconds, 1 to 600. Default 30.
 - `skip_validation` (Boolean) Do not contact the server while configuring the provider (by default it checks the url, the token and the server version). Use it for plans without network access.
 - `token` (String, Sensitive) API token (ipam_t_…). Or CLOUDIPAM_TOKEN.

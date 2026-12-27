@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,7 +23,16 @@ type fakeIPAM struct {
 	objs  map[string]map[string]any
 	reqs  []fakeReq
 	next  int
+	// readable makes the server answer like it does to a token that is not a super admin: 403 for a missing object, and
+	// readable tells test-permissions on which parents (kind and id) the token may read. nil means super admin.
+	readable  map[string]bool
+	conflicts int // see policyOf
+	// keepTokens refuses to revoke tokens.
+	keepTokens bool
 }
+
+// fakeID is the nth id: the provider refuses ids that are not UUIDs.
+func fakeID(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
 
 type fakeReq struct {
 	Method, URI, IfMatch string
@@ -65,6 +75,17 @@ func newFake(t *testing.T) *fakeIPAM {
 		case p == "/v1/settings":
 			f.settings(r, body, reply)
 			return
+		case p == "/v1/iam/test-permissions":
+			res := body["resource"].(map[string]any)
+			granted := []any{}
+			if id, _ := res["id"].(string); f.readable[res["kind"].(string)+id] {
+				granted = body["permissions"].([]any)
+			}
+			reply(200, map[string]any{"permissions": granted})
+			return
+		case p == "/v1/iam/policy":
+			f.policyOf(r, body, reply)
+			return
 		case strings.HasPrefix(p, "/v1/iam/"):
 			f.iam(r, body, reply)
 			return
@@ -101,13 +122,17 @@ func newFake(t *testing.T) *fakeIPAM {
 			}
 			switch {
 			case rt.create && r.Method == "GET": // list the children of one parent
-				var items []any
+				var items []map[string]any
 				for _, o := range f.objs {
 					if o["_type"] == rt.spec.typeName && (rt.spec.parent == "" || o[rt.spec.parent] == m[1]) {
 						items = append(items, o)
 					}
 				}
-				reply(200, map[string]any{"items": items})
+				slices.SortFunc(items, func(a, b map[string]any) int { return strings.Compare(fmt.Sprint(a["id"]), fmt.Sprint(b["id"])) })
+				page(r, items, reply)
+			case rt.create && r.Method == "POST" && body["name"] == "refused":
+				reply(422, map[string]any{"title": "Request failed validation", "detail": "request failed validation", "code": "VALIDATION_FAILED",
+					"errors": []any{map[string]any{"field": "labels.team", "message": "is not allowed"}}})
 			case rt.create && r.Method == "POST":
 				parent := ""
 				if len(m) > 1 {
@@ -131,7 +156,7 @@ func newFake(t *testing.T) *fakeIPAM {
 
 func (f *fakeIPAM) create(s spec, parent string, body map[string]any) map[string]any {
 	f.next++
-	o := map[string]any{"_type": s.typeName, "id": fmt.Sprintf("id-%d", f.next), "revision": 1, "description": "", "labels": map[string]any{}}
+	o := map[string]any{"_type": s.typeName, "id": fakeID(f.next), "revision": 1, "description": "", "labels": map[string]any{}}
 	if s.parent != "" {
 		o[s.parent] = parent
 	}
@@ -170,6 +195,10 @@ func (f *fakeIPAM) create(s spec, parent string, body map[string]any) map[string
 func (f *fakeIPAM) item(r *http.Request, s spec, id string, body map[string]any, reply func(int, any)) {
 	o, ok := f.objs[id]
 	if !ok {
+		if f.readable != nil {
+			reply(403, map[string]any{"title": "Permission denied", "code": "PERMISSION_DENIED"})
+			return
+		}
 		reply(404, map[string]any{"detail": "not found"})
 		return
 	}
@@ -229,7 +258,7 @@ func (f *fakeIPAM) requests(method, prefix string) []fakeReq {
 // Objects live in f.objs under "role:<name>", "group:<id>", "sa:<id>" and "token:<id>".
 func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any)) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/iam/"), "/") // roles | roles/custom.x | service-accounts/<id>/tokens/<tid>
-	kind := map[string]string{"roles": "role", "groups": "group", "service-accounts": "sa", "identity-providers": "idp"}[parts[0]]
+	kind := map[string]string{"roles": "role", "groups": "group", "service-accounts": "sa", "identity-providers": "idp", "users": "user"}[parts[0]]
 	if kind == "" {
 		reply(404, nil)
 		return
@@ -241,8 +270,8 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 		case sa == nil:
 			reply(404, nil)
 		case len(parts) == 3 && r.Method == "POST":
-			id := fmt.Sprintf("t-%d", f.next)
-			o := map[string]any{"id": id, "name": body["name"], "expires_at": "2030-01-01T00:00:00Z", "sa": parts[1]}
+			id := fakeID(f.next)
+			o := map[string]any{"id": id, "name": body["name"], "expires_at": tokenExpiry(body), "sa": parts[1]}
 			f.objs["token:"+id] = o
 			out := map[string]any{"id": id, "name": body["name"], "expires_at": o["expires_at"], "token": "ipam_t_secret" + id}
 			reply(201, out)
@@ -254,6 +283,8 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 				}
 			}
 			reply(200, map[string]any{"items": items})
+		case len(parts) == 4 && r.Method == "DELETE" && f.keepTokens:
+			reply(403, map[string]any{"title": "Permission denied", "code": "PERMISSION_DENIED"})
 		case len(parts) == 4 && r.Method == "DELETE":
 			delete(f.objs, "token:"+parts[3])
 			reply(204, nil)
@@ -263,12 +294,18 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 		return
 	}
 	switch {
+	case len(parts) == 1 && r.Method == "GET":
+		q := r.URL.Query()
+		page(r, slices.DeleteFunc(f.all(kind+":"), func(o map[string]any) bool {
+			email, _ := o["email"].(string)
+			return q.Get("provider") != "" && o["provider"] != q.Get("provider") || !strings.Contains(strings.ToLower(email), strings.ToLower(q.Get("q")))
+		}), reply)
 	case len(parts) == 1 && r.Method == "POST":
 		o := map[string]any{"revision": 1.0}
 		for k, v := range body {
 			o[k] = v
 		}
-		key := fmt.Sprintf("g-%d", f.next)
+		key := fakeID(f.next)
 		switch kind {
 		case "role":
 			key = fmt.Sprint(body["name"])
@@ -276,7 +313,13 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 			delete(o, "name")
 		case "group":
 			o["id"] = key
-			o["members"] = groupMembers(body["members"], nil)
+			o["members"], o["mappings"] = groupMembers(orEmpty(body["members"]), nil), orEmpty(body["mappings"])
+		case "user":
+			o["id"], o["disabled"], o["external_subject"] = key, false, body["external_subject"]
+			if o["display_name"] == nil {
+				o["display_name"] = ""
+			}
+			delete(o, "invite")
 		case "sa":
 			o["id"], o["disabled"] = key, false
 		case "idp":
@@ -297,7 +340,7 @@ func (f *fakeIPAM) iam(r *http.Request, body map[string]any, reply func(int, any
 		case "GET":
 			reply(200, o)
 		case "PATCH":
-			if (kind == "sa" || kind == "idp") && r.Header.Get("If-Match") != fmt.Sprintf(`"%d"`, int(o["revision"].(float64))) {
+			if (kind == "sa" || kind == "idp" || kind == "user") && r.Header.Get("If-Match") != fmt.Sprintf(`"%d"`, int(o["revision"].(float64))) {
 				reply(412, nil)
 				return
 			}
@@ -339,7 +382,9 @@ func orEmpty(v any) any {
 func (f *fakeIPAM) settings(r *http.Request, body map[string]any, reply func(int, any)) {
 	o := f.objs["settings"]
 	if o == nil {
-		o = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "protect_new_blocks": true, "elastic_index": "cloudipam-audit"}
+		o = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "protect_new_blocks": true, "elastic_index": "cloudipam-audit",
+			"alertmanager_url": nil, "splunk_index": nil, "dashboard_default_layout": nil,
+			"webhooks": []any{}, "managed_fields": []any{}}
 		f.objs["settings"] = o
 	}
 	if r.Method == "PATCH" {
@@ -353,4 +398,13 @@ func (f *fakeIPAM) settings(r *http.Request, body map[string]any, reply func(int
 		o["revision"] = o["revision"].(float64) + 1
 	}
 	reply(200, o)
+}
+
+// tokenExpiry is the time a new token expires, by default after 90 days.
+func tokenExpiry(body map[string]any) string {
+	days, ok := body["expires_in_days"].(float64)
+	if !ok {
+		days = 90
+	}
+	return time.Now().Add(time.Duration(days) * 24 * time.Hour).UTC().Format(time.RFC3339)
 }

@@ -1,6 +1,6 @@
 ---
 page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
-subcategory: "IAM"
+subcategory: "Settings"
 description: |-
   {{.Description | plainmarkdown | trimspace | prefixlines "  "}}
 ---
@@ -36,4 +36,4 @@ The [`tofu import` command](https://opentofu.org/docs/cli/commands/import/) work
 
 ## Notes
 
-Needs an admin token. A setting you leave out keeps the server's value, and destroying the resource only removes it from the state. Settings fixed by the deployment cannot be changed. Webhooks are not managed by this resource. See [IAM permissions](../guides/iam-permissions).
+Needs an admin token. A setting you leave out keeps the server's value, and destroying the resource only removes it from the state. Settings fixed by the deployment cannot be changed. Webhooks have a resource of their own, [`cloudipam_webhook`](webhook). See [IAM permissions](../guides/iam-permissions).

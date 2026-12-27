@@ -10,27 +10,53 @@ This guide creates an org, a block, a stage and a subnetwork, and shows how to g
 
 ## Create a token with the least access
 
-Tokens act as the principal that created them. For automation use a **service account** (it cannot sign in and has no
-access until you grant it a role). A super admin creates it, grants a role on the part of the tree it manages, and
-creates a token:
+Tokens act as the principal that created them. For automation, use a **service account**: it cannot sign in and has no
+access until you grant it a role. Create one with a configuration of its own, which a super admin applies:
 
-```sh
-# 1. the service account
-curl -sS -X POST "$IPAM_URL/v1/iam/service-accounts" -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H 'Content-Type: application/json' -d '{"name": "sa-opentofu"}'
+```terraform
+terraform {
+  required_providers {
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
+  }
+}
 
-# 2. a role on the org it manages (see "IAM permissions"); send the etag of the current policy
-curl -sSi "$IPAM_URL/v1/iam/policy?resource_kind=org&resource_id=<org id>" -H "Authorization: Bearer $ADMIN_TOKEN"   # the ETag header
-curl -sS -X PUT "$IPAM_URL/v1/iam/policy" -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"resource": {"kind": "org", "id": "<org id>"}, "etag": "<etag>", "bindings": [{"role": "roles/ipam.editor", "members": [{"type": "serviceAccount", "id": "<service account id>"}]}]}'
+provider "cloudipam" {} # CLOUDIPAM_URL, and the token of a super admin in CLOUDIPAM_TOKEN
 
-# 3. the token (shown once; it expires after 90 days by default)
-curl -sS -X POST "$IPAM_URL/v1/iam/service-accounts/<service account id>/tokens" -H "Authorization: Bearer $ADMIN_TOKEN"
+resource "cloudipam_service_account" "opentofu" {
+  name = "sa-opentofu"
+}
+
+# It may create orgs and everything in them. Grant less where you can, for example roles/ipam.editor on one org.
+resource "cloudipam_iam_member" "opentofu" {
+  resource_kind = "root"
+  role          = "roles/ipam.owner"
+  member_type   = "serviceAccount"
+  member_id     = cloudipam_service_account.opentofu.id
+}
+
+resource "cloudipam_service_account_token" "opentofu" {
+  service_account_id = cloudipam_service_account.opentofu.id
+  name               = "pipeline"
+  expires_in_days    = 90
+  renew_before_days  = 30
+
+  lifecycle {
+    create_before_destroy = true # the old token works until the new one exists
+  }
+}
+
+output "token" {
+  value     = cloudipam_service_account_token.opentofu.token
+  sensitive = true
+}
 ```
 
-The request shapes are in the [cloudipam API reference](https://github.com/Nevana/cloudipam/blob/main/docs/reference/api.md). Store the `ipam_t_…` token
-in your CI secret store and pass it as `CLOUDIPAM_TOKEN`. Rotate it before it expires.
+Read the token with `tofu output -raw token`, store it in your CI secret store and pass it to the pipeline as
+`CLOUDIPAM_TOKEN`. The state of this configuration holds the token, so protect it.
+
+An apply in the last 30 days before the token expires creates a new one. See
+[Managing access with OpenTofu](iam-permissions#managing-access-with-opentofu) for a pipeline that does this on a
+schedule.
 
 ## Configure the provider and create the tree
 

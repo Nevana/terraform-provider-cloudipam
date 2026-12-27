@@ -2,9 +2,12 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,8 +58,18 @@ type spec struct {
 	createPath string // %s is the parent id
 	itemPath   string // %s is the id
 	recursive  bool   // offers recursive_delete
+	permission string // what reading it takes; "" for catalog entries, which everyone may read
 	idField    string // JSON property that identifies the object; "id" when empty (catalog entries use "slug")
 	fields     []field
+}
+
+// item is the path of one object, children the collection below a parent ("" for a type without one).
+func (s spec) item(id string) string { return fmt.Sprintf(s.itemPath, url.PathEscape(id)) }
+func (s spec) children(parent string) string {
+	if s.parent == "" {
+		return s.createPath
+	}
+	return fmt.Sprintf(s.createPath, url.PathEscape(parent))
 }
 
 // catalogFields are shared by stage and subnet types.
@@ -71,28 +84,28 @@ var common = []field{
 }
 
 var specs = []spec{
-	{typeName: "org", itemPath: "/v1/orgs/%s", createPath: "/v1/orgs", recursive: true, fields: append([]field{
+	{typeName: "org", permission: "ipam.orgs.get", itemPath: "/v1/orgs/%s", createPath: "/v1/orgs", recursive: true, fields: append([]field{
 		{name: "name", kind: kString, required: true}, {name: "display_name", kind: kString, empty: true},
 		{name: "hyperscaler", kind: kString, required: true}, {name: "deletion_protection", kind: kBool},
 	}, common...)},
-	{typeName: "block", parent: "org_id", createPath: "/v1/orgs/%s/blocks", itemPath: "/v1/blocks/%s",
+	{typeName: "block", permission: "ipam.blocks.get", parent: "org_id", createPath: "/v1/orgs/%s/blocks", itemPath: "/v1/blocks/%s",
 		recursive: true, fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "cidr", kind: kString, required: true},
 			{name: "deletion_protection", kind: kBool},
 		}, common...)},
-	{typeName: "stage", parent: "block_id", createPath: "/v1/blocks/%s/stages", itemPath: "/v1/stages/%s",
+	{typeName: "stage", permission: "ipam.stages.get", parent: "block_id", createPath: "/v1/blocks/%s/stages", itemPath: "/v1/stages/%s",
 		recursive: true, fields: append([]field{
 			{name: "name", kind: kString}, {name: "stage_type", kind: kString, required: true},
 			{name: "cidr", kind: kString}, {name: "prefix_length", kind: kInt, replace: true, input: true},
 			{name: "deletion_protection", kind: kBool},
 		}, common...)},
-	{typeName: "subnetwork", parent: "stage_id", createPath: "/v1/stages/%s/subnetworks", itemPath: "/v1/subnetworks/%s",
+	{typeName: "subnetwork", permission: "ipam.subnetworks.get", parent: "stage_id", createPath: "/v1/stages/%s/subnetworks", itemPath: "/v1/subnetworks/%s",
 		fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "subnet_type", kind: kString, required: true},
 			{name: "cidr", kind: kString}, {name: "prefix_length", kind: kInt, replace: true, input: true},
 			{name: "region", kind: kString, nullable: true}, {name: "cloud_ref", kind: kString, nullable: true},
 		}, common...)},
-	{typeName: "secondary_range", parent: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
+	{typeName: "secondary_range", permission: "ipam.secondaryRanges.get", parent: "subnetwork_id", createPath: "/v1/subnetworks/%s/secondary-ranges",
 		itemPath: "/v1/secondary-ranges/%s", fields: append([]field{
 			{name: "name", kind: kString, required: true}, {name: "kind", kind: kString, required: true},
 			{name: "cidr", kind: kString, required: true},
@@ -113,7 +126,7 @@ var fieldDocs = map[string]string{
 	"description":             "Free-text description.",
 	"labels":                  "Key-value labels.",
 	"deletion_protection":     "Refuse deletion while true. Blocks follow the server's `protect_new_blocks` setting by default.",
-	"cidr":                    "Address range in CIDR notation. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.",
+	"cidr":                    "Address range in CIDR notation, IPv6 in its shortest lower-case form. Set it, or set `prefix_length` to let the server pick a free range. A change is applied in place; the server refuses one that would orphan a child or overlap a sibling.",
 	"stage_type":              "Stage type slug, for example `dev` or `prod`. Must exist on the server.",
 	"subnet_type":             "Subnet type slug, for example `internal`. Must exist on the server.",
 	"region":                  "Cloud region of the subnetwork.",
@@ -198,7 +211,7 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 		},
 	}
 	if r.spec.parent != "" {
-		attrs[r.spec.parent] = schema.StringAttribute{Required: true, Description: "ID of the parent; changing it replaces the resource.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
+		attrs[r.spec.parent] = schema.StringAttribute{Required: true, Validators: []validator.String{uuidCheck}, Description: "ID of the parent (a lower-case UUID); changing it replaces the resource.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
 	}
 	if r.spec.recursive {
 		attrs["recursive_delete"] = schema.BoolAttribute{Optional: true, Description: "Delete children with the node. Off by default."}
@@ -228,9 +241,9 @@ func (r *genericResource) schema(legacy bool) schema.Schema {
 				attrs[f.name] = schema.StringAttribute{Optional: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
 				continue
 			}
-			attrs[f.name] = schema.Int64Attribute{Validators: []validator.Int64{prefixLengthCheck{}}, Optional: true, Description: "Prefix length to allocate; mutually exclusive with cidr. Not returned by the server.",
+			attrs[f.name] = schema.Int64Attribute{Validators: []validator.Int64{prefixLengthCheck{}}, Optional: true, Description: "Prefix length to allocate; mutually exclusive with cidr. Not returned by the server. A different length replaces the resource, and so does one that is only known after the apply.",
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplaceIf(replacePrefix,
-					"Replaces the resource when the prefix length differs from the one of the current cidr.", "")}}
+					"Replaces the resource when the prefix length differs from the one of the current cidr, or is not known yet.", "")}}
 		case kBool:
 			attrs[f.name] = schema.BoolAttribute{Description: fieldDocs[f.name], Optional: true, Computed: true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
@@ -279,6 +292,11 @@ func (r *genericResource) body(ctx context.Context, plan, state getFunc) (map[st
 		}
 		switch v := pv.(type) {
 		case types.String:
+			if f.name == "cidr" { // a value that was unknown while planning has not been validated yet
+				if p := cidrCheck.bad(v.ValueString()); p != "" {
+					return nil, errors.New(p)
+				}
+			}
 			out[f.name] = v.ValueString()
 		case types.Int64:
 			out[f.name] = v.ValueInt64()
@@ -310,11 +328,11 @@ func (r *genericResource) Create(ctx context.Context, req resource.CreateRequest
 	if r.spec.parent != "" {
 		var pid types.String
 		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(r.spec.parent), &pid)...)
-		p = fmt.Sprintf(p, pid.ValueString())
+		p = r.spec.children(pid.ValueString())
 	}
 	obj, err := r.c.do(ctx, "POST", p, body, 0)
 	if err != nil {
-		resp.Diagnostics.AddError("Create failed", err.Error())
+		addCreateError(ctx, &resp.Diagnostics, r.spec.typeName, err, resp.State)
 		return
 	}
 	r.save(ctx, obj, req.Plan.GetAttribute, &resp.State, &resp.Diagnostics)
@@ -324,7 +342,14 @@ func (r *genericResource) Create(ctx context.Context, req resource.CreateRequest
 func (r *genericResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	var id types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
-	obj, err := r.c.do(ctx, "GET", fmt.Sprintf(r.spec.itemPath, id.ValueString()), nil, 0)
+	obj, err := r.c.do(ctx, "GET", r.spec.item(id.ValueString()), nil, 0)
+	if err != nil {
+		var parent types.String
+		if r.spec.parent != "" {
+			resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(r.spec.parent), &parent)...)
+		}
+		err = r.deleted(ctx, id.ValueString(), parent.ValueString(), err)
+	}
 	if err == errNotFound {
 		setIdentity(ctx, resp.State, resp.Identity, &resp.Diagnostics) // the framework wants one even when the object is gone
 		resp.State.RemoveResource(ctx)
@@ -355,12 +380,12 @@ func (r *genericResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 	var obj map[string]any
 	if len(body) == 0 { // only recursive_delete changed
-		obj, err = r.c.do(ctx, "GET", fmt.Sprintf(r.spec.itemPath, id.ValueString()), nil, 0)
+		obj, err = r.c.do(ctx, "GET", r.spec.item(id.ValueString()), nil, 0)
 	} else {
-		obj, err = r.c.do(ctx, "PATCH", fmt.Sprintf(r.spec.itemPath, id.ValueString()), body, rev.ValueInt64())
+		obj, err = r.c.do(ctx, "PATCH", r.spec.item(id.ValueString()), body, rev.ValueInt64())
 	}
 	if err != nil {
-		resp.Diagnostics.AddError("Update failed", err.Error())
+		addError(ctx, &resp.Diagnostics, "Update failed", err, resp.State)
 		return
 	}
 	r.save(ctx, obj, req.Plan.GetAttribute, &resp.State, &resp.Diagnostics)
@@ -378,16 +403,52 @@ func (r *genericResource) Delete(ctx context.Context, req resource.DeleteRequest
 	var rec types.Bool
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("revision"), &rev)...)
-	p := fmt.Sprintf(r.spec.itemPath, id.ValueString())
+	p := r.spec.item(id.ValueString())
 	if r.spec.recursive {
 		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("recursive_delete"), &rec)...)
 		if rec.ValueBool() {
 			p += "?recursive=true"
 		}
 	}
-	if _, err := r.c.do(ctx, "DELETE", p, nil, rev.ValueInt64()); err != nil && err != errNotFound {
-		resp.Diagnostics.AddError("Delete failed", err.Error())
+	if _, err := r.c.do(ctx, "DELETE", p, nil, rev.ValueInt64()); err != nil {
+		var parent types.String
+		if r.spec.parent != "" {
+			resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(r.spec.parent), &parent)...)
+		}
+		if err = r.deleted(ctx, id.ValueString(), parent.ValueString(), err); err != errNotFound {
+			addError(ctx, &resp.Diagnostics, "Delete failed", err, resp.State)
+		}
 	}
+}
+
+// deleted turns a 403 into errNotFound when the object is certain to be gone. To everyone but super admins the server
+// answers 403 for a missing object, as it does for one the token may not read. Roles are inherited, so a token that may
+// read this type of object on the parent may read each of its children, and a 403 then means that there is none.
+func (r *genericResource) deleted(ctx context.Context, id, parent string, err error) error {
+	if err == errNotFound {
+		r.c.gone.Store(id, true)
+	}
+	if !hasStatus(err, http.StatusForbidden) || r.spec.permission == "" {
+		return err
+	}
+	_, gone := r.c.gone.Load(parent) // deleted with its parent, which is read first
+	if !gone {
+		resource := map[string]any{"kind": "root"}
+		if r.spec.parent != "" {
+			resource = map[string]any{"kind": parentType[r.spec.parent], "id": parent}
+		}
+		res, e := r.c.do(ctx, "POST", "/v1/iam/test-permissions", map[string]any{"resource": resource, "permissions": []string{r.spec.permission}}, 0)
+		if e != nil {
+			return err
+		}
+		gone = slices.Contains(jsonStrings(res["permissions"]), r.spec.permission)
+	}
+	if !gone {
+		return fmt.Errorf("%w\nEither the object was deleted, or the token lost its access to it. "+
+			"If it was deleted, remove it from the state with `tofu state rm`", err)
+	}
+	r.c.gone.Store(id, true)
+	return errNotFound
 }
 
 // parentType maps a parent attribute to the spec type it points at.
@@ -437,18 +498,23 @@ func (r *genericResource) ImportState(ctx context.Context, req resource.ImportSt
 	if id == "" && req.Identity != nil {
 		resp.Diagnostics.Append(req.Identity.GetAttribute(ctx, path.Root("id"), &id)...)
 	}
-	if r.spec.idField == "" && id != "" {
-		isName := strings.Contains(id, "/")
-		if !isName && r.spec.parent == "" { // an org path is a single name: it is one when no org has that id
-			_, err := r.c.do(ctx, "GET", fmt.Sprintf(r.spec.itemPath, url.PathEscape(id)), nil, 0)
-			isName = err == errNotFound
+	fail := func(problem string) { resp.Diagnostics.AddError("Import failed", problem) }
+	switch isID := uuidRE.MatchString(strings.ToLower(id)); {
+	case r.spec.idField != "":
+		if p := slugCheck.bad(id); p != "" {
+			fail(p)
+			return
 		}
-		if isName {
-			var err error
-			if id, err = r.resolvePath(ctx, id); err != nil {
-				resp.Diagnostics.AddError("Import failed", err.Error())
-				return
-			}
+	case isID:
+		id = strings.ToLower(id) // as the server writes it
+	case r.spec.parent != "" && !strings.Contains(id, "/"):
+		fail(fmt.Sprintf("%q is neither an id (a UUID) nor a name path.", id))
+		return
+	default:
+		var err error
+		if id, err = r.resolvePath(ctx, id); err != nil {
+			fail(err.Error())
+			return
 		}
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
@@ -513,7 +579,11 @@ func (r *genericResource) UpgradeState(_ context.Context) map[int64]resource.Sta
 // replacePrefix skips the replacement when prefix_length matches the stored cidr: the server never returns
 // prefix_length, so it is null after an import, and switching to an equal cidr changes nothing.
 func replacePrefix(ctx context.Context, req planmodifier.Int64Request, resp *int64planmodifier.RequiresReplaceIfFuncResponse) {
-	if req.State.Raw.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
+	if req.State.Raw.IsNull() || req.PlanValue.IsNull() {
+		return
+	}
+	if req.PlanValue.IsUnknown() { // it may turn out different: plan the replacement instead of surprising the apply
+		resp.RequiresReplace = true
 		return
 	}
 	var cidr types.String

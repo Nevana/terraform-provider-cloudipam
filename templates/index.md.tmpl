@@ -9,7 +9,7 @@ description: |-
 The provider manages [cloudipam](https://github.com/Nevana/cloudipam), a self-hosted IP address manager, as code. It maps
 the [hierarchy](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/concepts.md#the-hierarchy) of orgs, blocks,
 stages, subnetworks and secondary ranges to resources, reads existing nodes and free ranges with data sources, and
-manages the catalog and IAM objects. Allocate with `prefix_length` and the server picks a free range; the database
+manages the catalog, users, groups, access rights and notifications. Allocate with `prefix_length` and the server picks a free range; the database
 enforces overlap and containment.
 
 ## Example Usage
@@ -61,7 +61,7 @@ Set `url` and `token`, or the environment variables `CLOUDIPAM_URL` and `CLOUDIP
 | Component | Version |
 | --- | --- |
 | cloudipam server | 0.1.0-alpha.1 or newer; checked when the provider is configured |
-| OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10 |
+| OpenTofu | 1.6 and newer; installing from the OCI registry needs 1.10, the ephemeral resource 1.11 |
 
 ## Debugging
 

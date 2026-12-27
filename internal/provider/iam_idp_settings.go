@@ -2,9 +2,13 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/url"
+	"reflect"
 	"regexp"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -24,7 +28,11 @@ import (
 
 // ── cloudipam_identity_provider ─────────────────────────────────────────────
 
-var kindRE = regexp.MustCompile(`^(google|entra|oidc)$`)
+var (
+	kindRE = regexp.MustCompile(`^(google|entra|okta|auth0|keycloak|gitlab|oidc)$`)
+	// needsIssuer are the kinds whose issuer the server cannot know.
+	needsIssuer = map[string]bool{"okta": true, "auth0": true, "keycloak": true, "oidc": true}
+)
 
 type idpResource struct{ iamBase }
 
@@ -52,18 +60,18 @@ func (r *idpResource) Metadata(_ context.Context, req resource.MetadataRequest, 
 func (r *idpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	// The server derives issuer (google, entra) and tenant_id, so they are computed when left out.
 	keep := []planmodifier.String{stringplanmodifier.UseStateForUnknown()}
-	resp.Schema = schema.Schema{Description: "A sign-in provider (Google, Entra ID or generic OIDC). Needs a super admin token. " +
+	resp.Schema = schema.Schema{Description: "A sign-in provider (Google, Entra ID, Okta, Auth0, Keycloak, GitLab or generic OIDC). Needs a super admin token. " +
 		"The client secret is never stored: `client_secret_env` names an environment variable on the cloudipam server.",
 		Attributes: map[string]schema.Attribute{
 			"id":                schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{slugCheck}, Description: "Provider id (a slug) and import ID. Changing it replaces the provider."},
-			"kind":              schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: nameCheck(kindRE, "google, entra or oidc"), Description: "`google`, `entra` or `oidc`. Changing it replaces the provider."},
+			"kind":              schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: nameCheck(kindRE, "google, entra, okta, auth0, keycloak, gitlab or oidc"), Description: "`google`, `entra`, `okta`, `auth0`, `keycloak`, `gitlab` or `oidc`; the server allows one provider of each kind. Changing it replaces the provider."},
 			"display_name":      schema.StringAttribute{Required: true, Description: "Name shown on the sign-in page, at most 128 characters."},
-			"issuer":            schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: keep, Description: "Issuer URL; required for `oidc` (https), fixed for the other kinds."},
+			"issuer":            schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: keep, Description: "Issuer URL (https); required for `okta`, `auth0`, `keycloak` and `oidc`. `gitlab` defaults to `https://gitlab.com`; the server knows the one of `google` and `entra`."},
 			"client_id":         schema.StringAttribute{Required: true, Description: "OAuth client id."},
 			"client_secret_env": schema.StringAttribute{Required: true, Description: "Name of the server environment variable that holds the client secret, e.g. `IPAM_OIDC_GOOGLE_SECRET`."},
 			"tenant_id":         schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: keep, Description: "Tenant id; required for `entra`."},
 			"allowed_domains": schema.SetAttribute{Optional: true, Computed: true, ElementType: types.StringType, Default: setdefault.StaticValue(types.SetValueMust(types.StringType, nil)),
-				Description: "E-mail domains that may sign in; empty allows all."},
+				Validators: []validator.Set{eachString{domainCheck}}, Description: "E-mail domains that may sign in, in lower case; empty allows all."},
 			"groups_claim":      schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString("groups"), Description: "Token claim that lists the user's groups."},
 			"auto_provision":    schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), Description: "Create users on first sign-in. Off means users must be pre-provisioned."},
 			"enabled":           schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), Description: "Whether users can sign in with this provider."},
@@ -71,6 +79,21 @@ func (r *idpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 			"redirect_uri":      schema.StringAttribute{Computed: true, PlanModifiers: keep, Description: "Register this URI at the provider."},
 			"revision":          schema.Int64Attribute{Computed: true, Description: "Sent as If-Match on update."},
 		}}
+}
+
+// ValidateConfig reports what the kind needs while planning. Unknown values pass; the server checks them.
+func (r *idpResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var kind, issuer, tenant types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("kind"), &kind)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("issuer"), &issuer)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("tenant_id"), &tenant)...)
+	missing := func(v types.String) bool { return !v.IsUnknown() && v.ValueString() == "" }
+	if needsIssuer[kind.ValueString()] && missing(issuer) {
+		resp.Diagnostics.AddAttributeError(path.Root("issuer"), "Missing issuer", "issuer is required for the kind "+kind.ValueString()+".")
+	}
+	if kind.ValueString() == "entra" && missing(tenant) {
+		resp.Diagnostics.AddAttributeError(path.Root("tenant_id"), "Missing tenant id", "tenant_id is required for the kind entra.")
+	}
 }
 
 func (m *idpModel) fill(obj map[string]any) {
@@ -106,9 +129,19 @@ func (r *idpResource) write(ctx context.Context, method, p string, create bool, 
 	if diags.HasError() {
 		return
 	}
+	for _, d := range set2strings(ctx, m.AllowedDomains, diags) { // values that were unknown while planning
+		if p := domainCheck.bad(d); p != "" {
+			diags.AddAttributeError(path.Root("allowed_domains"), "Invalid value", p)
+			return
+		}
+	}
 	obj, err := r.c.do(ctx, method, p, r.body(ctx, m, create, diags), ifMatch)
 	if err != nil {
-		diags.AddError("Write failed", err.Error()) // 422 names the field, e.g. a missing tenant_id for entra
+		if create {
+			addCreateError(ctx, diags, "identity_provider", err, *st)
+		} else {
+			addError(ctx, diags, "Update failed", err, *st)
+		}
 		return
 	}
 	m.fill(obj)
@@ -152,16 +185,20 @@ func (r *idpResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 }
 
 func (r *idpResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if p := slugCheck.bad(req.ID); p != "" {
+		resp.Diagnostics.AddError("Import failed", p)
+		return
+	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 }
 
 // ── cloudipam_settings ──────────────────────────────────────────────────────
 
-// settingFields are the scalar global settings (/v1/settings). Webhooks are not managed here: they replace the whole
-// list and name server variables, so they need a resource of their own.
+// settingFields are the global settings (/v1/settings). Webhooks are not managed here: they are a
+// list, whose entries are resources of their own (cloudipam_webhook).
 var settingFields = []struct {
 	name string
-	kind byte // f float, i integer, b bool, s string
+	kind byte // f float, i integer, b bool, s string, c string that "" clears (null on the server), j JSON text, cleared like c
 	desc string
 }{
 	{"utilization_warning_threshold", 'f', "Share (0 to 1, exclusive) of used addresses that raises a warning."},
@@ -173,16 +210,19 @@ var settingFields = []struct {
 	{"protect_new_blocks", 'b', "New blocks get deletion protection unless the create request says otherwise."},
 	{"require_mfa_local_admins", 'b', "Local super admins must set up two-factor sign-in before using anything else."},
 	{"webhook_allow_private_targets", 'b', "Let webhooks reach private, loopback and link-local addresses."},
-	{"alertmanager_url", 's', "Base URL of an Alertmanager to push alerts to."},
-	{"elastic_url", 's', "Base URL of Elasticsearch for the audit log export."},
+	{"alertmanager_url", 'c', "Base URL of an Alertmanager to push alerts to. An empty string clears it."},
+	{"elastic_url", 'c', "Base URL of Elasticsearch for the audit log export. An empty string clears it."},
 	{"elastic_index", 's', "Elastic index or data stream."},
-	{"elastic_api_key_env", 's', "Name of the server variable holding the Elastic API key (`IPAM_LOG_EXPORT_...`)."},
-	{"splunk_hec_url", 's', "Splunk HTTP Event Collector base URL for the audit log export."},
-	{"splunk_token_env", 's', "Name of the server variable holding the HEC token (`IPAM_LOG_EXPORT_...`)."},
-	{"splunk_index", 's', "Splunk index; leave out for the token's default."},
+	{"elastic_api_key_env", 'c', "Name of the server variable holding the Elastic API key (`IPAM_LOG_EXPORT_...`). An empty string clears it."},
+	{"splunk_hec_url", 'c', "Splunk HTTP Event Collector base URL for the audit log export. An empty string clears it."},
+	{"splunk_token_env", 'c', "Name of the server variable holding the HEC token (`IPAM_LOG_EXPORT_...`). An empty string clears it."},
+	{"splunk_index", 'c', "Splunk index. An empty string clears it, which means the token's default."},
 	{"splunk_sourcetype", 's', "Splunk sourcetype."},
 	{"log_export_batch_size", 'i', "Audit events per request to a sink (1 to 5000)."},
 	{"log_export_interval_seconds", 'i', "Seconds between export rounds (1 to 3600)."},
+	{"invite_valid_hours", 'i', "Hours an invitation by mail is valid (1 to 720). Needs a cloudipam newer than 0.1.0-alpha.5."},
+	{"dashboard_default_layout", 'j', "Dashboard of users who have not arranged their own: a JSON list of panels, each with `panel`, `x`, `y`, `w` and `h`. " +
+		"Write it with `jsonencode`. An empty string restores the built-in layout."},
 }
 
 type settingsResource struct{ iamBase }
@@ -197,8 +237,8 @@ func (r *settingsResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 		"revision": schema.Int64Attribute{Computed: true, Description: "Sent as If-Match on update."},
 	}
 	for _, f := range settingFields {
-		// Optional and computed: a setting left out keeps the server's value (shortcut: it cannot be reset to null or
-		// the default by removing it; set the value instead).
+		// Optional and computed: a setting left out keeps the server's value (it is not reset by
+		// removing it; set the value, or "" where the server allows none).
 		switch f.kind {
 		case 'f':
 			attrs[f.name] = schema.Float64Attribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: []planmodifier.Float64{float64planmodifier.UseStateForUnknown()}}
@@ -206,11 +246,15 @@ func (r *settingsResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			attrs[f.name] = schema.Int64Attribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()}}
 		case 'b':
 			attrs[f.name] = schema.BoolAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
+		case 's':
+			attrs[f.name] = schema.StringAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: idPlan, Validators: []validator.String{notEmpty}}
+		case 'j':
+			attrs[f.name] = schema.StringAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: idPlan, Validators: []validator.String{jsonList}}
 		default:
 			attrs[f.name] = schema.StringAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: idPlan}
 		}
 	}
-	resp.Schema = schema.Schema{Description: "The global settings of cloudipam (a single object). Needs an admin token. " +
+	resp.Schema = schema.Schema{Description: "The global settings of cloudipam (a single object). Needs a super admin token. A setting that is left out keeps the server's value. " +
 		"Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (`IPAM_MANAGED_SETTINGS`) cannot be changed here.",
 		Attributes: attrs}
 }
@@ -242,7 +286,13 @@ func settingsBody(ctx context.Context, plan tfsdk.Plan, diags *diag.Diagnostics)
 		default:
 			var v types.String
 			diags.Append(plan.GetAttribute(ctx, p, &v)...)
-			if !v.IsNull() && !v.IsUnknown() {
+			switch {
+			case v.IsNull() || v.IsUnknown():
+			case f.kind != 's' && v.ValueString() == "":
+				b[f.name] = nil
+			case f.kind == 'j':
+				b[f.name] = json.RawMessage(v.ValueString())
+			default:
 				b[f.name] = v.ValueString()
 			}
 		}
@@ -250,42 +300,114 @@ func settingsBody(ctx context.Context, plan tfsdk.Plan, diags *diag.Diagnostics)
 	return b
 }
 
-// setSettings writes the server's answer into the state.
-func setSettings(ctx context.Context, obj map[string]any, st *tfsdk.State, diags *diag.Diagnostics) {
-	rev, _ := obj["revision"].(float64)
-	diags.Append(st.SetAttribute(ctx, path.Root("id"), "settings")...)
-	diags.Append(st.SetAttribute(ctx, path.Root("revision"), int64(rev))...)
-	for _, f := range settingFields {
-		p := path.Root(f.name)
-		n, _ := obj[f.name].(float64)
-		b, _ := obj[f.name].(bool)
-		switch f.kind {
-		case 'f':
-			diags.Append(st.SetAttribute(ctx, p, types.Float64Value(n))...)
-		case 'i':
-			diags.Append(st.SetAttribute(ctx, p, types.Int64Value(int64(n)))...)
-		case 'b':
-			diags.Append(st.SetAttribute(ctx, p, types.BoolValue(b))...)
-		default:
-			diags.Append(st.SetAttribute(ctx, p, str(obj, f.name))...)
+var (
+	notEmpty = stringCheck{desc: "not empty", bad: func(s string) string {
+		if s == "" {
+			return "must not be empty. Leave the setting out to keep the server's value."
 		}
+		return ""
+	}}
+	jsonList = stringCheck{desc: "a JSON list, or empty", bad: func(s string) string {
+		var l []any
+		if s != "" && (json.Unmarshal([]byte(s), &l) != nil || len(l) == 0) {
+			return "must be a JSON list with at least one panel, or an empty string for the built-in layout."
+		}
+		return ""
+	}}
+)
+
+// equalJSON compares two JSON texts by content.
+func equalJSON(a, b string) bool {
+	var x, y any
+	return json.Unmarshal([]byte(a), &x) == nil && json.Unmarshal([]byte(b), &y) == nil && reflect.DeepEqual(x, y)
+}
+
+// setSettings writes the server's answer into the state. prior is the plan or the state before.
+func setSettings(ctx context.Context, obj map[string]any, prior getFunc, st *tfsdk.State, diags *diag.Diagnostics) {
+	rev, _ := obj["revision"].(float64)
+	vals := map[string]attr.Value{"id": types.StringValue("settings"), "revision": types.Int64Value(int64(rev))}
+	for _, f := range settingFields {
+		n, isNum := obj[f.name].(float64)
+		b, isBool := obj[f.name].(bool)
+		switch f.kind { // a setting the server does not know is null, never 0 or false
+		case 'f':
+			vals[f.name] = types.Float64Null()
+			if isNum {
+				vals[f.name] = types.Float64Value(n)
+			}
+		case 'i':
+			vals[f.name] = types.Int64Null()
+			if isNum {
+				vals[f.name] = types.Int64Value(int64(n))
+			}
+		case 'b':
+			vals[f.name] = types.BoolNull()
+			if isBool {
+				vals[f.name] = types.BoolValue(b)
+			}
+		case 's':
+			vals[f.name] = str(obj, f.name)
+		default:
+			v := str(obj, f.name)
+			var old types.String
+			diags.Append(prior(ctx, path.Root(f.name), &old)...)
+			if raw := obj[f.name]; f.kind == 'j' && raw != nil {
+				text, _ := json.Marshal(raw)
+				if v = types.StringValue(string(text)); equalJSON(old.ValueString(), v.ValueString()) {
+					v = old
+				}
+			}
+			if v.IsNull() && !old.IsNull() && !old.IsUnknown() && old.ValueString() == "" {
+				v = old // cleared with ""
+			}
+			vals[f.name] = v
+		}
+	}
+	for name, v := range vals {
+		diags.Append(st.SetAttribute(ctx, path.Root(name), v)...)
 	}
 }
 
+// getSettings reads the settings. To everyone but super admins the server shows only a few of them, which must not be
+// mistaken for all.
+func getSettings(ctx context.Context, c *client) (map[string]any, error) {
+	obj, err := c.do(ctx, "GET", "/v1/settings", nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := obj["audit_retention_days"]; !ok {
+		return nil, errors.New("the server hides most settings from this token; reading and changing them needs the token of a super admin")
+	}
+	return obj, nil
+}
+
 func (r *settingsResource) apply(ctx context.Context, plan tfsdk.Plan, st *tfsdk.State, diags *diag.Diagnostics) {
-	cur, err := r.c.do(ctx, "GET", "/v1/settings", nil, 0) // the current revision for If-Match
+	defer r.c.lock("settings")()      // cloudipam_webhook writes the same object
+	cur, err := getSettings(ctx, r.c) // the current revision for If-Match
 	if err != nil {
 		diags.AddError("Read failed", err.Error())
 		return
 	}
 	rev, _ := cur["revision"].(float64)
-	obj, err := r.c.do(ctx, "PATCH", "/v1/settings", settingsBody(ctx, plan, diags), int64(rev))
-	if err != nil {
-		diags.AddError("Write failed", err.Error())
+	body := settingsBody(ctx, plan, diags)
+	for name := range body {
+		if _, ok := cur[name]; !ok {
+			diags.AddAttributeError(path.Root(name), "Setting not supported by the server",
+				"This cloudipam does not know "+name+". Update cloudipam, or remove the setting from the configuration.")
+		}
+	}
+	if diags.HasError() {
 		return
 	}
+	obj := cur
+	if len(body) > 0 {
+		if obj, err = r.c.do(ctx, "PATCH", "/v1/settings", body, int64(rev)); err != nil {
+			addError(ctx, diags, "Update failed", err, *st)
+			return
+		}
+	}
 	st.Raw = plan.Raw
-	setSettings(ctx, obj, st, diags)
+	setSettings(ctx, obj, plan.GetAttribute, st, diags)
 }
 
 func (r *settingsResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -296,13 +418,13 @@ func (r *settingsResource) Update(ctx context.Context, req resource.UpdateReques
 	r.apply(ctx, req.Plan, &resp.State, &resp.Diagnostics)
 }
 
-func (r *settingsResource) Read(ctx context.Context, _ resource.ReadRequest, resp *resource.ReadResponse) {
-	obj, err := r.c.do(ctx, "GET", "/v1/settings", nil, 0)
+func (r *settingsResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	obj, err := getSettings(ctx, r.c)
 	if err != nil {
 		resp.Diagnostics.AddError("Read failed", err.Error())
 		return
 	}
-	setSettings(ctx, obj, &resp.State, &resp.Diagnostics)
+	setSettings(ctx, obj, req.State.GetAttribute, &resp.State, &resp.Diagnostics)
 }
 
 func (r *settingsResource) Delete(context.Context, resource.DeleteRequest, *resource.DeleteResponse) {
