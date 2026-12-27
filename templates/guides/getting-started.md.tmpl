@@ -10,27 +10,17 @@ This guide creates an org, a block, a stage and a subnetwork, and shows how to g
 
 ## Create a token with the least access
 
-Tokens act as the principal that created them. For automation use a **service account** (it cannot sign in and has no
-access until you grant it a role). A super admin creates it, grants a role on the part of the tree it manages, and
-creates a token:
+Tokens act as the principal that created them. For automation, use a **service account**: it cannot sign in and has no
+access until you grant it a role. Create one with a configuration of its own, which a super admin applies:
 
-```sh
-# 1. the service account
-curl -sS -X POST "$IPAM_URL/v1/iam/service-accounts" -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H 'Content-Type: application/json' -d '{"name": "sa-opentofu"}'
+{{ tffile "examples/guides/service-account.tf" }}
 
-# 2. a role on the org it manages (see "IAM permissions"); send the etag of the current policy
-curl -sSi "$IPAM_URL/v1/iam/policy?resource_kind=org&resource_id=<org id>" -H "Authorization: Bearer $ADMIN_TOKEN"   # the ETag header
-curl -sS -X PUT "$IPAM_URL/v1/iam/policy" -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"resource": {"kind": "org", "id": "<org id>"}, "etag": "<etag>", "bindings": [{"role": "roles/ipam.editor", "members": [{"type": "serviceAccount", "id": "<service account id>"}]}]}'
+Read the token with `tofu output -raw token`, store it in your CI secret store and pass it to the pipeline as
+`CLOUDIPAM_TOKEN`. The state of this configuration holds the token, so protect it.
 
-# 3. the token (shown once; it expires after 90 days by default)
-curl -sS -X POST "$IPAM_URL/v1/iam/service-accounts/<service account id>/tokens" -H "Authorization: Bearer $ADMIN_TOKEN"
-```
-
-The request shapes are in the [cloudipam API reference](https://github.com/Nevana/cloudipam/blob/main/docs/reference/api.md). Store the `ipam_t_…` token
-in your CI secret store and pass it as `CLOUDIPAM_TOKEN`. Rotate it before it expires.
+An apply in the last 30 days before the token expires creates a new one. See
+[Managing access with OpenTofu](iam-permissions#managing-access-with-opentofu) for a pipeline that does this on a
+schedule.
 
 ## Configure the provider and create the tree
 

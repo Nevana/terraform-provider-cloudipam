@@ -2,12 +2,12 @@
 page_title: "cloudipam_service_account Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    A service account: a principal for automation that cannot sign in. Grant it a role with the server's IAM policy API and give it tokens with cloudipam_service_account_token. Needs a super admin token.
+    A service account: a principal for automation that cannot sign in. Grant it a role with cloudipam_iam_member and give it tokens with cloudipam_service_account_token. Needs a super admin token.
 ---
 
 # cloudipam_service_account (Resource)
 
-A service account: a principal for automation that cannot sign in. Grant it a role with the server's IAM policy API and give it tokens with `cloudipam_service_account_token`. Needs a super admin token.
+A service account: a principal for automation that cannot sign in. Grant it a role with `cloudipam_iam_member` and give it tokens with `cloudipam_service_account_token`. Needs a super admin token.
 
 It manages a cloudipam [service account](https://github.com/Nevana/cloudipam/blob/main/docs/how-to/automate-with-tokens.md).
 

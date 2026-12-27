@@ -3,7 +3,9 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -124,26 +126,11 @@ func findByKey(ctx context.Context, c *client, s spec, parent, key string) (map[
 		keyField = s.idField
 	}
 	base := s.children(parent)
-	var found []map[string]any
-	for cursor := ""; ; {
-		p := base + "?limit=500"
-		if cursor != "" {
-			p += "&cursor=" + url.QueryEscape(cursor)
-		}
-		page, err := c.do(ctx, "GET", p, nil, 0)
-		if err != nil {
-			return nil, err
-		}
-		items, _ := page["items"].([]any)
-		for _, it := range items {
-			if o, ok := it.(map[string]any); ok && o[keyField] == key {
-				found = append(found, o)
-			}
-		}
-		if cursor, _ = page["next_cursor"].(string); cursor == "" {
-			break
-		}
+	found, err := listAll(ctx, c, base, nil)
+	if err != nil {
+		return nil, err
 	}
+	found = slices.DeleteFunc(found, func(o map[string]any) bool { return o[keyField] != key })
 	switch len(found) {
 	case 0:
 		return nil, fmt.Errorf("no %s named %q", s.typeName, key)
@@ -151,4 +138,23 @@ func findByKey(ctx context.Context, c *client, s spec, parent, key string) (map[
 		return found[0], nil
 	}
 	return nil, fmt.Errorf("%d %s objects are named %q; look it up by id", len(found), s.typeName, key)
+}
+
+// listAll returns the items of all pages of a collection, in the order of the server.
+func listAll(ctx context.Context, c *client, p string, query url.Values) ([]map[string]any, error) {
+	q := url.Values{"limit": {"500"}}
+	maps.Copy(q, query)
+	var out []map[string]any
+	for {
+		page, err := c.do(ctx, "GET", p+"?"+q.Encode(), nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, objects(page["items"])...)
+		cursor, _ := page["next_cursor"].(string)
+		if cursor == "" {
+			return out, nil
+		}
+		q.Set("cursor", cursor)
+	}
 }

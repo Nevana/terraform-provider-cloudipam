@@ -2,12 +2,12 @@
 page_title: "cloudipam_group Resource - cloudipam"
 subcategory: "IAM"
 description: |-
-    A group of users that roles can be granted to. Needs a super admin token. Members synced from an identity provider are kept and not shown; mappings to identity provider groups are not managed here.
+    A group of users that roles can be granted to. Needs a super admin token. Members synced from an identity provider are kept and not shown.
 ---
 
 # cloudipam_group (Resource)
 
-A group of users that roles can be granted to. Needs a super admin token. Members synced from an identity provider are kept and not shown; mappings to identity provider groups are not managed here.
+A group of users that roles can be granted to. Needs a super admin token. Members synced from an identity provider are kept and not shown.
 
 It manages a cloudipam [group](https://github.com/Nevana/cloudipam/blob/main/docs/explanation/access-model.md).
 
@@ -17,7 +17,13 @@ It manages a cloudipam [group](https://github.com/Nevana/cloudipam/blob/main/doc
 resource "cloudipam_group" "network" {
   name         = "network-team"
   display_name = "Network team"
-  members      = ["00000000-0000-0000-0000-000000000000"] # user ids
+  members      = [data.cloudipam_user.ada.id]
+
+  # Members of this group of the identity provider join when they sign in.
+  mappings = [{
+    provider_id    = cloudipam_identity_provider.entra.id
+    external_group = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+  }]
 }
 ```
 
@@ -32,11 +38,20 @@ resource "cloudipam_group" "network" {
 
 - `description` (String) Free-text description.
 - `display_name` (String) Human-readable name.
+- `mappings` (Attributes Set) Groups of identity providers whose members join this group when they sign in. Leave out to keep the server's mappings; `[]` removes them. (see [below for nested schema](#nestedatt--mappings))
 - `members` (Set of String) User ids of the manually added members. Leave out to manage no members.
 
 ### Read-Only
 
 - `id` (String) UUID assigned by the server; also the import ID.
+
+<a id="nestedatt--mappings"></a>
+### Nested Schema for `mappings`
+
+Required:
+
+- `external_group` (String) The group as the identity provider names it in the token: for `google` its email address, for `entra` its object id.
+- `provider_id` (String) ID of the `cloudipam_identity_provider`.
 
 ## Import
 

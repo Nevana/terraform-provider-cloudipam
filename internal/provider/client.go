@@ -24,9 +24,17 @@ type client struct {
 	backoff               time.Duration // first retry delay, doubled per attempt
 	maxAttempts           int           // 1 + the number of failed tries that are repeated
 	gone                  sync.Map      // ids of objects found deleted, see (*genericResource).deleted
+	locks                 sync.Map      // *sync.Mutex by name, see lock
 }
 
 const defaultMaxRetries = 3
+
+// lock keeps parallel operations of this provider apart that read a shared object, change it and write it back.
+func (c *client) lock(name string) (unlock func()) {
+	mu, _ := c.locks.LoadOrStore(name, &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	return mu.(*sync.Mutex).Unlock
+}
 
 func newClient(url, token, userAgent string, tr http.RoundTripper) *client {
 	return &client{url: strings.TrimRight(url, "/"), token: token, userAgent: userAgent, backoff: 500 * time.Millisecond, maxAttempts: 1 + defaultMaxRetries,

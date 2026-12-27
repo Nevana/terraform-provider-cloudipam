@@ -1,6 +1,6 @@
 ---
 page_title: "cloudipam_settings Resource - cloudipam"
-subcategory: "IAM"
+subcategory: "Settings"
 description: |-
     The global settings of cloudipam (a single object). Needs a super admin token. A setting that is left out keeps the server's value. Destroying it only removes it from the state; the server keeps the values. Settings fixed by the deployment (IPAM_MANAGED_SETTINGS) cannot be changed here.
 ---
@@ -72,4 +72,4 @@ tofu import cloudipam_settings.example settings
 
 ## Notes
 
-Needs an admin token. A setting you leave out keeps the server's value, and destroying the resource only removes it from the state. Settings fixed by the deployment cannot be changed. Webhooks are not managed by this resource. See [IAM permissions](../guides/iam-permissions).
+Needs an admin token. A setting you leave out keeps the server's value, and destroying the resource only removes it from the state. Settings fixed by the deployment cannot be changed. Webhooks have a resource of their own, [`cloudipam_webhook`](webhook). See [IAM permissions](../guides/iam-permissions).
