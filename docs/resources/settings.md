@@ -33,7 +33,7 @@ resource "cloudipam_settings" "this" {
 - `elastic_api_key_env` (String) Name of the server variable holding the Elastic API key (`IPAM_LOG_EXPORT_...`). An empty string clears it.
 - `elastic_index` (String) Elastic index or data stream.
 - `elastic_url` (String) Base URL of Elasticsearch for the audit log export. An empty string clears it.
-- `invite_valid_hours` (Number) Hours an invitation by mail is valid (1 to 720). Needs a cloudipam newer than 0.1.0-alpha.5.
+- `invite_valid_hours` (Number) Hours an invitation by mail is valid (1 to 720). Needs cloudipam 0.1.0-alpha.6 or newer.
 - `log_export_batch_size` (Number) Audit events per request to a sink (1 to 5000).
 - `log_export_interval_seconds` (Number) Seconds between export rounds (1 to 3600).
 - `protect_new_blocks` (Boolean) New blocks get deletion protection unless the create request says otherwise.

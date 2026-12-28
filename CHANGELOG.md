@@ -4,7 +4,7 @@ Notable changes per release, in the [HashiCorp format](https://developer.hashico
 The project follows [Semantic Versioning](https://semver.org/); until 1.0 a minor release may contain breaking changes,
 which are listed under **BREAKING CHANGES** and described in the [upgrade guide](templates/guides/upgrading.md.tmpl).
 
-## 0.1.0-alpha.2 (2026-12-27)
+## 0.1.0-alpha.2 (2026-12-28)
 
 Roles, users and webhooks can now be managed as code. Upgrade soon if your token is not a super admin: objects deleted
 elsewhere made every plan fail.

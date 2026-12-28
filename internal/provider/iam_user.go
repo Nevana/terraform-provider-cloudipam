@@ -58,7 +58,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			Description: "Subject of the user at the identity provider (for `entra` the `oid`), so that the first sign-in matches without the email address. " +
 				"The server fills it in at the first sign-in. Changing it replaces the user."},
 		"invite": schema.BoolAttribute{Optional: true, Description: "Send an invitation by mail when the user is created. Required to create a `local` user. Needs a mail server " +
-			"and a cloudipam newer than 0.1.0-alpha.5. Not returned by the server."},
+			"and cloudipam 0.1.0-alpha.6 or newer. Not returned by the server."},
 		"revision": schema.Int64Attribute{Computed: true, Description: "Sent as If-Match on update."},
 	}}
 }
