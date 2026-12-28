@@ -49,8 +49,11 @@ gpg --verify terraform-provider-cloudipam_<version>_SHA256SUMS.sig terraform-pro
 sha256sum --check --ignore-missing terraform-provider-cloudipam_<version>_SHA256SUMS
 ```
 
-GPG warns that the key is not certified with a trusted signature. That is expected: the attestation shows where the key
-comes from.
+The same key is [in the repository](https://github.com/Nevana/terraform-provider-cloudipam/blob/main/.github/release-key.asc).
+Its fingerprint is `A508 B57F 4A39 0CB6 EA6E A41A 63BE C2F7 DBE3 CAE9`.
+
+GPG warns that the key is not certified with a trusted signature. That is expected: the attestation and the fingerprint
+show where the key comes from.
 
 ## If a check fails
 

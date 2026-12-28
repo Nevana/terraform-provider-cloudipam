@@ -30,7 +30,12 @@ jobs:
       - name: export the public key
         env:
           FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
-        run: gpg --batch --armor --export "$FINGERPRINT" > "$RUNNER_TEMP/release-key.asc" && test -s "$RUNNER_TEMP/release-key.asc"
+        run: |
+          set -euo pipefail
+          # The guide "Verify a release" names the key in the repository, so a release with another key must not go out.
+          gpg --batch --show-keys --with-colons .github/release-key.asc | grep "^fpr:*$FINGERPRINT:"
+          gpg --batch --armor --export "$FINGERPRINT" > "$RUNNER_TEMP/release-key.asc"
+          test -s "$RUNNER_TEMP/release-key.asc"
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
           # Without a notes file for the tag, goreleaser lists the commits.
