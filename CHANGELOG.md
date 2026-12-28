@@ -4,7 +4,10 @@ Notable changes per release, in the [HashiCorp format](https://developer.hashico
 The project follows [Semantic Versioning](https://semver.org/); until 1.0 a minor release may contain breaking changes,
 which are listed under **BREAKING CHANGES** and described in the [upgrade guide](templates/guides/upgrading.md.tmpl).
 
-## Unreleased
+## 0.1.0-alpha.2 (2026-12-28)
+
+Roles, users and webhooks can now be managed as code. Upgrade soon if your token is not a super admin: objects deleted
+elsewhere made every plan fail.
 
 BREAKING CHANGES:
 
@@ -44,6 +47,8 @@ ENHANCEMENTS:
   ([#36](https://github.com/Nevana/terraform-provider-cloudipam/issues/36)).
 * provider: Warn when the token is sent over `http://` to another machine
   ([#21](https://github.com/Nevana/terraform-provider-cloudipam/issues/21)).
+* Releases are signed: the package on `ghcr.io` with cosign, the archives with GitHub attestations. A guide shows how to
+  check them ([#38](https://github.com/Nevana/terraform-provider-cloudipam/issues/38)).
 
 BUG FIXES:
 

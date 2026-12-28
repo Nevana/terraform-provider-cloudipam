@@ -41,7 +41,7 @@ resource "cloudipam_user" "break_glass" {
 - `disabled` (Boolean) Disabling ends all sessions of the user.
 - `display_name` (String) Name shown in the UI. The identity provider's value replaces it at every sign-in, so leave it out for users of one.
 - `external_subject` (String) Subject of the user at the identity provider (for `entra` the `oid`), so that the first sign-in matches without the email address. The server fills it in at the first sign-in. Changing it replaces the user.
-- `invite` (Boolean) Send an invitation by mail when the user is created. Required to create a `local` user. Needs a mail server and a cloudipam newer than 0.1.0-alpha.5. Not returned by the server.
+- `invite` (Boolean) Send an invitation by mail when the user is created. Required to create a `local` user. Needs a mail server and cloudipam 0.1.0-alpha.6 or newer. Not returned by the server.
 - `is_super_admin` (Boolean) Whether the user may do everything.
 - `provider_id` (String) ID of the `cloudipam_identity_provider` the user signs in with; default `local`. Changing it replaces the user.
 

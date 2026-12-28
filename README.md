@@ -32,7 +32,7 @@ the address hierarchy (orgs, blocks, stages, subnetworks and secondary ranges), 
 prefix length and the server picks a free range.
 
 > [!NOTE]
-> The current release, `0.1.0-alpha.1`, is an alpha: anything may still change before 0.1.0. OpenTofu only installs a
+> The current release, `0.1.0-alpha.2`, is an alpha: anything may still change before 0.1.0. OpenTofu only installs a
 > pre-release when `version` names it exactly, as in the example below.
 
 ## Requirements
@@ -67,7 +67,7 @@ and your own registry.
 ```hcl
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.2" }
   }
 }
 

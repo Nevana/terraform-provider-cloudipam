@@ -220,7 +220,7 @@ var settingFields = []struct {
 	{"splunk_sourcetype", 's', "Splunk sourcetype."},
 	{"log_export_batch_size", 'i', "Audit events per request to a sink (1 to 5000)."},
 	{"log_export_interval_seconds", 'i', "Seconds between export rounds (1 to 3600)."},
-	{"invite_valid_hours", 'i', "Hours an invitation by mail is valid (1 to 720). Needs a cloudipam newer than 0.1.0-alpha.5."},
+	{"invite_valid_hours", 'i', "Hours an invitation by mail is valid (1 to 720). Needs cloudipam 0.1.0-alpha.6 or newer."},
 	{"dashboard_default_layout", 'j', "Dashboard of users who have not arranged their own: a JSON list of panels, each with `panel`, `x`, `y`, `w` and `h`. " +
 		"Write it with `jsonencode`. An empty string restores the built-in layout."},
 }

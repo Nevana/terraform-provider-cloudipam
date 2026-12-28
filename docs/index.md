@@ -17,7 +17,7 @@ enforces overlap and containment.
 ```terraform
 terraform {
   required_providers {
-    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.1" }
+    cloudipam = { source = "nevana/cloudipam", version = "0.1.0-alpha.2" }
   }
 }
 
