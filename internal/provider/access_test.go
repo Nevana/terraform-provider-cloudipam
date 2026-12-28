@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -302,6 +303,21 @@ resource "cloudipam_webhook" "mail" {
 			defer f.mu.Unlock()
 			f.objs["settings"]["managed_fields"] = []any{}
 		}, Config: cfg(0, 60), Check: want(2)},
+		// A field that only the server knows survives an update.
+		resource.TestStep{PreConfig: func() {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			hooks := objects(f.objs["settings"]["webhooks"])
+			hooks[webhookIndex(hooks, "mail")]["digest"] = true
+		}, Config: strings.ReplaceAll(cfg(0, 60), "ops@example.com", "noc@example.com"), Check: func(*terraform.State) error {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			hooks := objects(f.objs["settings"]["webhooks"])
+			if h := hooks[webhookIndex(hooks, "mail")]; h["digest"] != true || !slices.Equal(jsonStrings(h["recipients"]), []string{"noc@example.com"}) {
+				return fmt.Errorf("target on the server: %v", h)
+			}
+			return nil
+		}},
 	)
 }
 

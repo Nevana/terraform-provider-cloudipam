@@ -172,6 +172,13 @@ func (r *webhookResource) write(ctx context.Context, create bool, plan tfsdk.Pla
 		case create:
 			return nil, fmt.Errorf("a target named %q exists already; import it with `tofu import cloudipam_webhook.<name> %s`", m.Name.ValueString(), m.Name.ValueString())
 		}
+		if hooks[i]["kind"] == body["kind"] { // keep what this provider does not know, such as digest
+			for k, v := range hooks[i] {
+				if _, ok := body[k]; !ok && k != "secret_env" && k != "recipients" {
+					body[k] = v
+				}
+			}
+		}
 		hooks[i] = body
 		return hooks, nil
 	})
