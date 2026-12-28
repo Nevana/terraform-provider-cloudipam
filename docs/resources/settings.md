@@ -17,6 +17,11 @@ It manages the global settings of cloudipam. There is one settings object, so de
 resource "cloudipam_settings" "this" {
   audit_retention_days = 365
   protect_new_blocks   = true
+
+  # These need cloudipam 0.1.0-alpha.6 or newer.
+  reuse_delay_days        = 30
+  secondary_range_overlap = "reject"
+  accepted_overlap_ranges = ["172.31.0.0/16"]
 }
 ```
 
@@ -25,6 +30,7 @@ resource "cloudipam_settings" "this" {
 
 ### Optional
 
+- `accepted_overlap_ranges` (Set of String) Ranges in CIDR notation that several orgs may use, such as `172.31.0.0/16`, at most 100. Overlaps inside them raise no alert. The list replaces the one on the server; an empty list clears it. Needs cloudipam 0.1.0-alpha.6 or newer.
 - `alert_eval_interval_seconds` (Number) Seconds between alert evaluations (10 to 3600).
 - `alertmanager_url` (String) Base URL of an Alertmanager to push alerts to. An empty string clears it.
 - `audit_retention_days` (Number) Days to keep audit events; 0 keeps them forever.
@@ -38,11 +44,13 @@ resource "cloudipam_settings" "this" {
 - `log_export_interval_seconds` (Number) Seconds between export rounds (1 to 3600).
 - `protect_new_blocks` (Boolean) New blocks get deletion protection unless the create request says otherwise.
 - `require_mfa_local_admins` (Boolean) Local super admins must set up two-factor sign-in before using anything else.
+- `reuse_delay_days` (Number) Days (0 to 365) the range of a deleted subnetwork waits before `prefix_length` and `cloudipam_next_available` hand it out again; 0 is off. An explicit `cidr` may use it at once. Needs cloudipam 0.1.0-alpha.6 or newer.
+- `secondary_range_overlap` (String) What happens when a secondary range overlaps another subnetwork of its block, or a secondary range of one: `warn` allows it and raises an alert, `reject` refuses it. Needs cloudipam 0.1.0-alpha.6 or newer.
 - `splunk_hec_url` (String) Splunk HTTP Event Collector base URL for the audit log export. An empty string clears it.
 - `splunk_index` (String) Splunk index. An empty string clears it, which means the token's default.
 - `splunk_sourcetype` (String) Splunk sourcetype.
 - `splunk_token_env` (String) Name of the server variable holding the HEC token (`IPAM_LOG_EXPORT_...`). An empty string clears it.
-- `trash_retention_days` (Number) Days a deleted org, block or stage can be restored; 0 deletes at once.
+- `trash_retention_days` (Number) Days a deleted org, block, stage or, since cloudipam 0.1.0-alpha.6, subnetwork can be restored; 0 deletes at once.
 - `utilization_critical_threshold` (Number) Share that raises a critical alert; greater than the warning threshold, at most 1.
 - `utilization_warning_threshold` (Number) Share (0 to 1, exclusive) of used addresses that raises a warning.
 - `webhook_allow_private_targets` (Boolean) Let webhooks reach private, loopback and link-local addresses.

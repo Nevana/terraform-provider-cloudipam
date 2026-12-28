@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -198,14 +199,14 @@ func (r *idpResource) ImportState(ctx context.Context, req resource.ImportStateR
 // list, whose entries are resources of their own (cloudipam_webhook).
 var settingFields = []struct {
 	name string
-	kind byte // f float, i integer, b bool, s string, c string that "" clears (null on the server), j JSON text, cleared like c
+	kind byte // f float, i integer, b bool, s string, c string that "" clears (null on the server), j JSON text, cleared like c, l set of CIDRs, w warn or reject
 	desc string
 }{
 	{"utilization_warning_threshold", 'f', "Share (0 to 1, exclusive) of used addresses that raises a warning."},
 	{"utilization_critical_threshold", 'f', "Share that raises a critical alert; greater than the warning threshold, at most 1."},
 	{"alert_eval_interval_seconds", 'i', "Seconds between alert evaluations (10 to 3600)."},
 	{"audit_retention_days", 'i', "Days to keep audit events; 0 keeps them forever."},
-	{"trash_retention_days", 'i', "Days a deleted org, block or stage can be restored; 0 deletes at once."},
+	{"trash_retention_days", 'i', "Days a deleted org, block, stage or, since cloudipam 0.1.0-alpha.6, subnetwork can be restored; 0 deletes at once."},
 	{"capacity_exhaustion_alert_days", 'i', "Warn when a block or stage is forecast to be full within this many days; 0 turns it off."},
 	{"protect_new_blocks", 'b', "New blocks get deletion protection unless the create request says otherwise."},
 	{"require_mfa_local_admins", 'b', "Local super admins must set up two-factor sign-in before using anything else."},
@@ -221,6 +222,12 @@ var settingFields = []struct {
 	{"log_export_batch_size", 'i', "Audit events per request to a sink (1 to 5000)."},
 	{"log_export_interval_seconds", 'i', "Seconds between export rounds (1 to 3600)."},
 	{"invite_valid_hours", 'i', "Hours an invitation by mail is valid (1 to 720). Needs cloudipam 0.1.0-alpha.6 or newer."},
+	{"reuse_delay_days", 'i', "Days (0 to 365) the range of a deleted subnetwork waits before `prefix_length` and `cloudipam_next_available` hand it out " +
+		"again; 0 is off. An explicit `cidr` may use it at once. Needs cloudipam 0.1.0-alpha.6 or newer."},
+	{"secondary_range_overlap", 'w', "What happens when a secondary range overlaps another subnetwork of its block, or a secondary range of one: `warn` allows it " +
+		"and raises an alert, `reject` refuses it. Needs cloudipam 0.1.0-alpha.6 or newer."},
+	{"accepted_overlap_ranges", 'l', "Ranges in CIDR notation that several orgs may use, such as `172.31.0.0/16`, at most 100. Overlaps inside them raise no alert. " +
+		"The list replaces the one on the server; an empty list clears it. Needs cloudipam 0.1.0-alpha.6 or newer."},
 	{"dashboard_default_layout", 'j', "Dashboard of users who have not arranged their own: a JSON list of panels, each with `panel`, `x`, `y`, `w` and `h`. " +
 		"Write it with `jsonencode`. An empty string restores the built-in layout."},
 }
@@ -248,6 +255,11 @@ func (r *settingsResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			attrs[f.name] = schema.BoolAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}}
 		case 's':
 			attrs[f.name] = schema.StringAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: idPlan, Validators: []validator.String{notEmpty}}
+		case 'w':
+			attrs[f.name] = schema.StringAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: idPlan, Validators: []validator.String{warnOrReject}}
+		case 'l':
+			attrs[f.name] = schema.SetAttribute{Optional: true, Computed: true, ElementType: types.StringType, Description: f.desc,
+				PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()}, Validators: []validator.Set{eachString{cidrCheck}}}
 		case 'j':
 			attrs[f.name] = schema.StringAttribute{Optional: true, Computed: true, Description: f.desc, PlanModifiers: idPlan, Validators: []validator.String{jsonList}}
 		default:
@@ -283,12 +295,18 @@ func settingsBody(ctx context.Context, plan tfsdk.Plan, diags *diag.Diagnostics)
 			if !v.IsNull() && !v.IsUnknown() {
 				b[f.name] = v.ValueBool()
 			}
+		case 'l':
+			var v types.Set
+			diags.Append(plan.GetAttribute(ctx, p, &v)...)
+			if !v.IsNull() && !v.IsUnknown() {
+				b[f.name] = append([]string{}, set2strings(ctx, v, diags)...) // [] clears, null is refused
+			}
 		default:
 			var v types.String
 			diags.Append(plan.GetAttribute(ctx, p, &v)...)
 			switch {
 			case v.IsNull() || v.IsUnknown():
-			case f.kind != 's' && v.ValueString() == "":
+			case f.kind != 's' && f.kind != 'w' && v.ValueString() == "":
 				b[f.name] = nil
 			case f.kind == 'j':
 				b[f.name] = json.RawMessage(v.ValueString())
@@ -307,7 +325,8 @@ var (
 		}
 		return ""
 	}}
-	jsonList = stringCheck{desc: "a JSON list, or empty", bad: func(s string) string {
+	warnOrReject = matches(regexp.MustCompile(`^(warn|reject)$`), "warn or reject", 6)
+	jsonList     = stringCheck{desc: "a JSON list, or empty", bad: func(s string) string {
 		var l []any
 		if s != "" && (json.Unmarshal([]byte(s), &l) != nil || len(l) == 0) {
 			return "must be a JSON list with at least one panel, or an empty string for the built-in layout."
@@ -345,8 +364,13 @@ func setSettings(ctx context.Context, obj map[string]any, prior getFunc, st *tfs
 			if isBool {
 				vals[f.name] = types.BoolValue(b)
 			}
-		case 's':
+		case 's', 'w':
 			vals[f.name] = str(obj, f.name)
+		case 'l':
+			vals[f.name] = types.SetNull(types.StringType)
+			if obj[f.name] != nil {
+				vals[f.name] = strings2set(jsonStrings(obj[f.name]))
+			}
 		default:
 			v := str(obj, f.name)
 			var old types.String

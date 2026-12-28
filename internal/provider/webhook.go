@@ -31,6 +31,7 @@ type webhookModel struct {
 	URLEnv     types.String `tfsdk:"url_env"`
 	SecretEnv  types.String `tfsdk:"secret_env"`
 	Recipients types.Set    `tfsdk:"recipients"`
+	Digest     types.Bool   `tfsdk:"digest"`
 	Events     types.Set    `tfsdk:"events"`
 	Enabled    types.Bool   `tfsdk:"enabled"`
 }
@@ -57,6 +58,8 @@ func (r *webhookResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"secret_env": schema.StringAttribute{Optional: true, Validators: []validator.String{webhookEnv}, Description: "Name of the server variable that holds the signing secret (`IPAM_WEBHOOK_...`). Required for `json`."},
 			"recipients": schema.SetAttribute{Optional: true, Computed: true, Default: none, ElementType: types.StringType, Validators: []validator.Set{eachString{emailCheck}},
 				Description: "Email addresses, 1 to 50; required for `email` and only allowed there."},
+			"digest": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Send one mail for everything new instead of one per event. Only for `email`. Needs cloudipam 0.1.0-alpha.6 or newer."},
 			"events": schema.SetAttribute{Optional: true, Computed: true, Default: none, ElementType: types.StringType, Description: "Events to send: `alert.firing`, `alert.resolved`, `alert.silenced`, " +
 				"`alert.unsilenced`, `overlap.detected`, `node.created` and `node.deleted`. Empty sends all."},
 			"enabled": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), Description: "Whether events are sent."},
@@ -86,6 +89,9 @@ func (r *webhookResource) ValidateConfig(ctx context.Context, req resource.Valid
 		}
 		return
 	}
+	if m.Digest.ValueBool() {
+		fail("digest", "digest is not allowed")
+	}
 	if m.URLEnv.IsNull() {
 		fail("url_env", "url_env is required")
 	}
@@ -104,7 +110,8 @@ func (m *webhookModel) fill(obj map[string]any) {
 	}
 	m.Recipients, m.Events = strings2set(jsonStrings(obj["recipients"])), strings2set(jsonStrings(obj["events"]))
 	on, _ := obj["enabled"].(bool)
-	m.Enabled = types.BoolValue(on)
+	digest, _ := obj["digest"].(bool)
+	m.Enabled, m.Digest = types.BoolValue(on), types.BoolValue(digest)
 }
 
 func (m *webhookModel) body(ctx context.Context, diags *diag.Diagnostics) map[string]any {
@@ -115,6 +122,9 @@ func (m *webhookModel) body(ctx context.Context, diags *diag.Diagnostics) map[st
 	}
 	if rcpt := set2strings(ctx, m.Recipients, diags); len(rcpt) > 0 { // servers before 0.1.0-alpha.5 do not know the field
 		b["recipients"] = rcpt
+	}
+	if m.Digest.ValueBool() { // left out when false: servers before 0.1.0-alpha.6 do not know the field
+		b["digest"] = true
 	}
 	return b
 }
@@ -172,9 +182,9 @@ func (r *webhookResource) write(ctx context.Context, create bool, plan tfsdk.Pla
 		case create:
 			return nil, fmt.Errorf("a target named %q exists already; import it with `tofu import cloudipam_webhook.<name> %s`", m.Name.ValueString(), m.Name.ValueString())
 		}
-		if hooks[i]["kind"] == body["kind"] { // keep what this provider does not know, such as digest
+		if hooks[i]["kind"] == body["kind"] { // keep what this provider does not know
 			for k, v := range hooks[i] {
-				if _, ok := body[k]; !ok && k != "secret_env" && k != "recipients" {
+				if _, ok := body[k]; !ok && k != "secret_env" && k != "recipients" && k != "digest" {
 					body[k] = v
 				}
 			}

@@ -43,3 +43,8 @@ the next run (schema version 1); no `tofu state` commands are needed.
 - `cloudipam_service_account_token` takes `renew_before_days`. Adding it does not replace the token.
 - `cloudipam_iam_member` replaces grants made with `curl` or in the web UI. Import them, or declare them: a grant that
   exists already is adopted.
+
+## New attributes after 0.1.0-alpha.2
+
+- `cloudipam_webhook` takes `digest`. If you turned the digest of an email target on in the web UI, add `digest = true`;
+  otherwise the next plan turns it off.

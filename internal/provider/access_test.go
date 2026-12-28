@@ -276,6 +276,17 @@ resource "cloudipam_webhook" "mail" {
 			return nil
 		}
 	}
+	digest := func(want any) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			hooks := objects(f.objs["settings"]["webhooks"])
+			if h := hooks[webhookIndex(hooks, "x")]; h["digest"] != want {
+				return fmt.Errorf("digest on the server: %v, want %v", h["digest"], want)
+			}
+			return nil
+		}
+	}
 	one := func(attrs string) string {
 		return "resource \"cloudipam_webhook\" \"x\" {\nname = \"x\"\n" + attrs + "\n}"
 	}
@@ -308,16 +319,21 @@ resource "cloudipam_webhook" "mail" {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			hooks := objects(f.objs["settings"]["webhooks"])
-			hooks[webhookIndex(hooks, "mail")]["digest"] = true
+			hooks[webhookIndex(hooks, "mail")]["later"] = true
 		}, Config: strings.ReplaceAll(cfg(0, 60), "ops@example.com", "noc@example.com"), Check: func(*terraform.State) error {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			hooks := objects(f.objs["settings"]["webhooks"])
-			if h := hooks[webhookIndex(hooks, "mail")]; h["digest"] != true || !slices.Equal(jsonStrings(h["recipients"]), []string{"noc@example.com"}) {
+			if h := hooks[webhookIndex(hooks, "mail")]; h["later"] != true || h["digest"] != nil || !slices.Equal(jsonStrings(h["recipients"]), []string{"noc@example.com"}) {
 				return fmt.Errorf("target on the server: %v", h)
 			}
 			return nil
 		}},
+		resource.TestStep{Config: one("kind = \"slack\"\nurl_env = \"IPAM_WEBHOOK_X\"\ndigest = true"), ExpectError: regexp.MustCompile(`digest\s+is\s+not\s+allowed`)},
+		resource.TestStep{Config: one("kind = \"email\"\nrecipients = [\"a@b.c\"]\ndigest = true"), Check: digest(true)},
+		resource.TestStep{ResourceName: "cloudipam_webhook.x", ImportState: true, ImportStateVerify: true},
+		// Taking it out turns it off, and the field is left out for older servers.
+		resource.TestStep{Config: one("kind = \"email\"\nrecipients = [\"a@b.c\"]"), Check: digest(nil)},
 	)
 }
 
