@@ -34,6 +34,7 @@ resource "cloudipam_webhook" "network_team" {
   name       = "network-team"
   kind       = "email"
   recipients = ["network@example.com"]
+  digest     = true # one mail for everything new instead of one per event
 }
 ```
 
@@ -47,6 +48,7 @@ resource "cloudipam_webhook" "network_team" {
 
 ### Optional
 
+- `digest` (Boolean) Send one mail for everything new instead of one per event. Only for `email`. Needs cloudipam 0.1.0-alpha.6 or newer.
 - `enabled` (Boolean) Whether events are sent.
 - `events` (Set of String) Events to send: `alert.firing`, `alert.resolved`, `alert.silenced`, `alert.unsilenced`, `overlap.detected`, `node.created` and `node.deleted`. Empty sends all.
 - `recipients` (Set of String) Email addresses, 1 to 50; required for `email` and only allowed there.

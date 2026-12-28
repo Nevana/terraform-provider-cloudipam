@@ -4,6 +4,16 @@ Notable changes per release, in the [HashiCorp format](https://developer.hashico
 The project follows [Semantic Versioning](https://semver.org/); until 1.0 a minor release may contain breaking changes,
 which are listed under **BREAKING CHANGES** and described in the [upgrade guide](templates/guides/upgrading.md.tmpl).
 
+## Unreleased
+
+ENHANCEMENTS:
+
+* resource/cloudipam_settings: Add `reuse_delay_days`, `secondary_range_overlap` and `accepted_overlap_ranges`. They need
+  cloudipam 0.1.0-alpha.6 or newer ([#44](https://github.com/Nevana/terraform-provider-cloudipam/issues/44)).
+* resource/cloudipam_webhook: Add `digest` to email targets, for cloudipam 0.1.0-alpha.6 or newer. A digest that was
+  turned on in the web UI is turned off unless you set `digest = true`
+  ([#44](https://github.com/Nevana/terraform-provider-cloudipam/issues/44)).
+
 ## 0.1.0-alpha.2 (2026-12-28)
 
 Roles, users and webhooks can now be managed as code. Upgrade soon if your token is not a super admin: objects deleted

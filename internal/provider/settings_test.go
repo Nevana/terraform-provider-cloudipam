@@ -1,6 +1,8 @@
 package provider
 
 import (
+	"context"
+	"os"
 	"reflect"
 	"regexp"
 	"testing"
@@ -61,6 +63,69 @@ func TestUnitSettingsUnknownAndHidden(t *testing.T) {
 			defer f.mu.Unlock()
 			f.objs["settings"] = all
 		}, Config: settingsConfig("audit_retention_days = 365"), PlanOnly: true},
+	}})
+}
+
+// The settings of cloudipam 0.1.0-alpha.6: a list that [] clears, and two checked values.
+func TestUnitSettingsOverlapAndReuse(t *testing.T) {
+	f := newFake(t)
+	f.objs["settings"] = map[string]any{"revision": 1.0, "audit_retention_days": 400.0, "elastic_index": "x", "webhooks": []any{}, "managed_fields": []any{},
+		"reuse_delay_days": 0.0, "secondary_range_overlap": "warn", "accepted_overlap_ranges": []any{}}
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: factories, Steps: []resource.TestStep{
+		{Config: settingsConfig(`secondary_range_overlap = "off"`), ExpectError: regexp.MustCompile(`warn or reject`)},
+		{Config: settingsConfig(`accepted_overlap_ranges = ["172.31.0.1/16"]`), ExpectError: regexp.MustCompile(`has\s+host\s+bits\s+set`)},
+		{Config: settingsConfig(overlapSettings), Check: checkOverlapSettings},
+		{ResourceName: settingsAddr, ImportState: true, ImportStateId: "settings", ImportStateVerify: true},
+		{Config: settingsConfig(""), PlanOnly: true}, // left out keeps the server's values
+		{Config: settingsConfig("accepted_overlap_ranges = []"), Check: resource.TestCheckResourceAttr(settingsAddr, "accepted_overlap_ranges.#", "0")},
+	}})
+	p := f.requests("PATCH", "/v1/settings")
+	if l, ok := p[len(p)-1].Body["accepted_overlap_ranges"].([]any); !ok || len(l) != 0 {
+		t.Errorf("last PATCH = %+v, want an empty list", p[len(p)-1].Body)
+	}
+}
+
+const overlapSettings = `
+reuse_delay_days        = 30
+secondary_range_overlap = "reject"
+accepted_overlap_ranges = ["172.31.0.0/16", "fd00:10::/48"]`
+
+var checkOverlapSettings = resource.ComposeTestCheckFunc(
+	resource.TestCheckResourceAttr(settingsAddr, "reuse_delay_days", "30"),
+	resource.TestCheckResourceAttr(settingsAddr, "secondary_range_overlap", "reject"),
+	resource.TestCheckTypeSetElemAttr(settingsAddr, "accepted_overlap_ranges.*", "172.31.0.0/16"),
+	resource.TestCheckResourceAttr(settingsAddr, "accepted_overlap_ranges.#", "2"))
+
+// Older servers name the setting they do not know; newer ones take all of them, and an email target with a digest.
+func TestAccSettingsOverlapAndReuse(t *testing.T) {
+	acc(t)
+	cur, err := getSettings(context.Background(), newClient(os.Getenv("CLOUDIPAM_URL"), os.Getenv("CLOUDIPAM_TOKEN"), "test", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := cur["reuse_delay_days"]; !ok {
+		resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: factories, Steps: []resource.TestStep{
+			{Config: settingsConfig(overlapSettings), ExpectError: regexp.MustCompile(`does not know\s+reuse_delay_days`)}}})
+		return
+	}
+	mail := func(digest string) string {
+		return `
+resource "cloudipam_webhook" "mail" {
+  name       = "tfacc-digest"
+  kind       = "email"
+  recipients = ["ops@example.com"]
+  ` + digest + `
+}`
+	}
+	resource.Test(t, resource.TestCase{ProtoV6ProviderFactories: factories, Steps: []resource.TestStep{
+		{Config: settingsConfig(overlapSettings) + mail("digest = true"),
+			Check: resource.ComposeTestCheckFunc(checkOverlapSettings, resource.TestCheckResourceAttr("cloudipam_webhook.mail", "digest", "true"))},
+		{ResourceName: settingsAddr, ImportState: true, ImportStateId: "settings", ImportStateVerify: true},
+		{ResourceName: "cloudipam_webhook.mail", ImportState: true, ImportStateVerify: true},
+		{Config: settingsConfig("reuse_delay_days = 0\nsecondary_range_overlap = \"warn\"\naccepted_overlap_ranges = []") + mail(""),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(settingsAddr, "accepted_overlap_ranges.#", "0"),
+				resource.TestCheckResourceAttr("cloudipam_webhook.mail", "digest", "false"))},
 	}})
 }
 

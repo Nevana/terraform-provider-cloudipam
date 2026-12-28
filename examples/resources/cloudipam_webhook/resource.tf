@@ -18,4 +18,5 @@ resource "cloudipam_webhook" "network_team" {
   name       = "network-team"
   kind       = "email"
   recipients = ["network@example.com"]
+  digest     = true # one mail for everything new instead of one per event
 }
